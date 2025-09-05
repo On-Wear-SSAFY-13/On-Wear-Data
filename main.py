@@ -3,14 +3,19 @@ FastAPI 서버 실행 시 필요한 필수 라이브러리 및 모듈 임포트
 """
 
 import uvicorn
+import os
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+
+load_dotenv()
 
 """
 실행에 필요한 라우터 모듈 임포트
 라우터란 SpringBoot의 Controller와 유사한 개념
 """
 from gen import gen_router
+from crawl import crawl_router
 
 
 """
@@ -29,9 +34,9 @@ app = FastAPI(
     title="Image Generation API",
     description="Stable Diffusion 기반 이미지 생성 API",
     version="0.1.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url=os.environ.get("API_DOCS_URL"),
+    redoc_url=os.environ.get("API_REDOC_URL"),
+    openapi_url=os.environ.get("API_OPENAPI_URL"),
     debug=True,
     openapi_tags=[
         {
@@ -66,7 +71,8 @@ app.add_middleware(
 """
 라우터 등록
 """
-app.include_router(gen_router.router, prefix="/api")
+app.include_router(gen_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
+app.include_router(crawl_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
 
 
 """
@@ -74,7 +80,7 @@ FastAPI 애플리케이션 실행
 - host: 서버 호스트 (localhost) => 실제 서비스 시 해당 IP로 변경 필요
 - port: 서버 포트 (8000)
 - log_level: 로그 레벨 (info)
-- reload: 코드 변경 시 자동 재시작 (개발 환경에서 유용)
+- reload: 코드 변경 시 자동 재시작 (개발 환경에서 유용) => 실제 서비스 시 False로 변경 필요
 - workers: 워커 프로세스 수 (1)
 """
 if __name__ == "__main__":

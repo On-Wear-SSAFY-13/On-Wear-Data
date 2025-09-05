@@ -1,4 +1,7 @@
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from datetime import datetime
 
@@ -16,7 +19,7 @@ from PIL import Image
 
 
 router = APIRouter(
-    prefix="/gen",
+    prefix=os.environ.get("API_GEN_PREFIX"),
     tags=["Image Generation"],
 )
 

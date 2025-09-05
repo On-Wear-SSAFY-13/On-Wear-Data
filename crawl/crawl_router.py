@@ -1,0 +1,47 @@
+import os
+from utils.logging import logger
+from utils.crawl.mongo import upload_bulk_data
+from utils.crawl.parse_data import parsing
+from crawl.dto import crawl_res
+
+from . import crawl_service
+from dotenv import load_dotenv
+from fastapi import APIRouter, status
+
+load_dotenv()
+
+router = APIRouter(
+    prefix=os.environ.get("API_CRAWL_PREFIX"),
+    tags=["Web Crawling"],
+)
+
+
+@router.get("/health", status_code=status.HTTP_200_OK)
+async def health_check():
+    """
+    Health check endpoint
+    """
+    status_code = status.HTTP_200_OK
+    return {
+        "status": status_code,
+        "message": "Crawl router is healthy",
+    }
+
+
+@router.get("/start", status_code=status.HTTP_200_OK, response_model=crawl_res.CrawlRes)
+async def start_crawling():
+    """
+    데이터 수집 및 MongoDB 업로드
+    """
+    example_data = crawl_service.start()
+
+    if not isinstance(example_data, dict):
+        status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        return {
+            "status": status_code,
+            "message": "Crawling failed",
+            "data": None,
+        }
+
+    status_code = status.HTTP_200_OK
+    return {"status": status_code, "message": "Crawling started", "data": example_data}
