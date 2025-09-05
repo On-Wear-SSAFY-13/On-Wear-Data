@@ -31,7 +31,7 @@ def start() -> dict:
     for key, url in urls.items():
         data_list = []
         category = key.split("/")[-1]
-        for i in range(1, 2):
+        for i in range(1, 11):
             time.sleep(random.randint(1, 5))
             data = crawl(url + f"&page={i}")
             parsed_data = parsing(data, category)
