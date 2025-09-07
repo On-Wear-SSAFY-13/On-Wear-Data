@@ -1,10 +1,6 @@
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-
-from datetime import datetime
-
+from PIL import Image
+from pydantic import BaseModel
+from utils.logging import logger
 from fastapi import (
     APIRouter,
     Depends,
@@ -12,10 +8,11 @@ from fastapi import (
     UploadFile,
     status,
 )
-from utils.logging import logger
+from datetime import datetime
+import os
+from dotenv import load_dotenv
 
-from pydantic import BaseModel
-from PIL import Image
+load_dotenv()
 
 
 router = APIRouter(
@@ -25,12 +22,18 @@ router = APIRouter(
 
 
 @router.get("/health")
-async def health_check():
+async def health_check(isConnected: bool) -> dict:
+    if isConnected:
+        """
+        SpringBoot와의 연결 테스트용 엔드포인트
+        """
+        logger.info("Connection with Spring Boot is successful!")
+
     logger.info("health check!")
     status_code = status.HTTP_200_OK
     return {
         "status": status_code,
-        "timestamp": datetime.now(),
+        "message": "Service is healthy",
     }
 
 

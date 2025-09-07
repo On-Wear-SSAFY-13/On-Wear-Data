@@ -3,6 +3,8 @@ import re
 
 from datetime import datetime
 from crawl.dto import crawl_res, crawl_req
+from utils.crawl.gemini import get_list
+from utils.logging import logger
 
 
 def output_json(path, json_list):
@@ -25,6 +27,17 @@ def parsing(
     items = data.get("list")
 
     for item in items:
+        # GEMINI API로부터 카테고리와 스타일 리스트를 받아온다.
+        try:
+            category_list, style_list = get_list(
+                category,
+                item.get("thumbnail")
+            )
+        except:
+            # 오류 발생 시 해당 아이템은 건너뛴다.
+            logger.error(f"Error processing item {item.get('goodsNo')}")
+            continue
+
         good = {}
         good["id"] = item.get("goodsNo")
         good["name"] = item.get("goodsName")
@@ -32,7 +45,8 @@ def parsing(
         good["gender"] = item.get("displayGenderText")
         good["brand_en"] = item.get("brand")
         good["brand"] = item.get("brandName")
-        good["category"] = category
+        good["category"] = category_list
+        good["style"] = style_list
         good["price"] = item.get("normalPrice")
         good["origin_url"] = item.get("goodsLinkUrl")
         good["crawled_at"] = datetime.now()
