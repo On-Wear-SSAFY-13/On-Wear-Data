@@ -35,13 +35,5 @@ async def start_crawling():
     """
     example_data = crawl_service.start()
 
-    if not isinstance(example_data, dict):
-        status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
-        return {
-            "status": status_code,
-            "message": "Crawling failed",
-            "data": None,
-        }
-
     status_code = status.HTTP_200_OK
     return {"status": status_code, "message": "Crawling started", "data": example_data}
