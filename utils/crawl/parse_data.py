@@ -17,41 +17,58 @@ def output_json(path, json_list):
 
 def parsing(
     json_list,
-    category,
+    key,
+    sub_category,
 ) -> crawl_res.CrawlRes:
-    json_list = json.loads(json_list)
-
     return_data = []
-
     data = json_list.get("data")
-    items = data.get("list")
+
+    if not data:
+        logger.warning("No data found in the JSON response")
+        return return_data
+
+    items = data.get("modules", [])
 
     for item in items:
-        # GEMINI API로부터 카테고리와 스타일 리스트를 받아온다.
-        try:
-            category_list, style_list = get_list(
-                category,
-                item.get("thumbnail")
-            )
-        except:
-            # 오류 발생 시 해당 아이템은 건너뛴다.
-            logger.error(f"Error processing item {item.get('goodsNo')}")
-            continue
+        if item.get("id").startswith("MULTICOLUMN"):
+            item = item.get("items", [])
+            for product in item:
+                try:
+                    if product.get("type") != "PRODUCT_COLUMN":
+                        continue
+                    good = {}
 
-        good = {}
-        good["id"] = item.get("goodsNo")
-        good["name"] = item.get("goodsName")
-        good["thumbnail"] = item.get("thumbnail")
-        good["gender"] = item.get("displayGenderText")
-        good["brand_en"] = item.get("brand")
-        good["brand"] = item.get("brandName")
-        good["category"] = category_list
-        good["style"] = style_list
-        good["price"] = item.get("normalPrice")
-        good["origin_url"] = item.get("goodsLinkUrl")
-        good["crawled_at"] = datetime.now()
+                    category_list, style_list = get_list(
+                        major_category=key,
+                        image_path=product.get("image").get("url")
+                    )
 
-        return_data.append(good)
+                    if not category_list or not style_list:
+                        logger.warning(
+                            f"Skipping product due to missing category or style list: {product.get('id')}")
+                        continue
+
+                    product_info = product["image"]["onClickLike"]["eventLog"]["amplitude"]["payload"]
+                    good["id"] = product.get("id")
+                    good["rank"] = product.get("image").get("rank")
+                    good["name"] = product_info.get("product_name")
+                    good["thumbnail"] = product.get("image").get("url")
+                    good["brand_en"] = product_info.get("brand_id")
+                    good["brand"] = product_info.get("brand_name")
+                    good["price"] = get_int_value(
+                        product_info.get("original_price"))
+                    good["category"] = key
+                    good["subCategory"] = sub_category
+                    good["categoryList"] = category_list
+                    good["styleList"] = style_list
+                    good["originUrl"] = product_info.get("url")
+                    good["crawledAt"] = datetime.now()
+
+                    return_data.append(good)
+                except Exception as e:
+                    logger.error(
+                        f"Error parsing product {product.get('id')}: {e}")
+                    continue
 
     return return_data
 

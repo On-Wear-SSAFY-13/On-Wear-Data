@@ -20,7 +20,6 @@ headers = json.loads(headers_str)
 
 def start() -> dict:
     data_list = []
-    category = ""
 
     if not urls:
         raise ValueError("CRAWLING_DICT is not set in environment variables")
@@ -28,28 +27,43 @@ def start() -> dict:
     if not headers:
         raise ValueError("REQUEST_HEADER is not set in environment variables")
 
-    for key, url in urls.items():
-        data_list = []
-        category = key.split("/")[-1]
-        for i in range(1, 11):
-            time.sleep(random.randint(1, 5))
-            data = crawl(url + f"&page={i}")
-            parsed_data = parsing(data, category)
-            data_list.extend(parsed_data)
+    # 상, 하의 카테고리별로 크롤링
+    for key, dic in urls.items():
+        # 각 세부 카테고리별로 크롤링
+        for sub_category, url in dic.items():
+            data_list = []
+            # 1페이지당 101개의 데이터가 수집됨
+            # 10페이지 수집 시 약 1000개의 데이터 수집
+            for _ in range(10):
+                time.sleep(random.randint(1, 5))
+                data = crawl(url)
+                url = data.get("link").get("next")
+                parsed_data = parsing(data, key, sub_category)
 
-        path_info = os.path.dirname(os.path.abspath(__file__)) + "/data"
+                if not parsed_data:
+                    logger.warning(
+                        f"No data parsed for category {key} from URL {url}")
+                    continue
 
-        if not os.path.exists(path_info):
-            os.makedirs(path_info)
+                data_list.extend(parsed_data)
 
-        output_json(
-            path=f"{path_info}/{category}_data.json",
-            json_list=data_list,
-        )
-        upload_bulk_data(
-            collection_name=key,
-            datas=data_list,
-        )
+                path_info = os.path.dirname(
+                    os.path.abspath(__file__)) + "/data"
+
+                if not os.path.exists(path_info):
+                    os.makedirs(path_info)
+
+            output_json(
+                path=f"{path_info}/{sub_category}__data.json",
+                json_list=data_list,
+            )
+
+            key_for_upload = "upper" if key == "상의" else "lower"
+
+            upload_bulk_data(
+                collection_name=f"{key_for_upload}/{sub_category}",
+                datas=data_list,
+            )
 
     return_data = data_list[0]
     return_data.pop("_id", None)
@@ -61,7 +75,7 @@ def crawl(page: str) -> str:
     response = requests.get(page, headers=headers)
     if response.status_code == 200:
         logger.info(f"Successfully fetched data from {page}")
-        return response.text
+        return response.json()
 
     logger.warning(
         f"Failed to fetch data from {page}, status code: {response.status_code}"

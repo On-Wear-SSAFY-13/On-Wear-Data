@@ -97,7 +97,8 @@ def get_image_description(major_category, image_path):
         data = response.json()
 
         # 응답에서 텍스트 추출
-        text = data.get("candidates")[0].get("content").get("parts")[0].get("text")
+        text = data.get("candidates")[0].get(
+            "content").get("parts")[0].get("text")
         return text
     except requests.exceptions.RequestException as e:
         print(f"Error from Gemini API: {e}")
