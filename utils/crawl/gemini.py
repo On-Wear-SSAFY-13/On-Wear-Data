@@ -3,6 +3,9 @@ import re
 import requests
 import os
 import base64
+import io
+
+from PIL import Image
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -17,8 +20,13 @@ def get_image_description(major_category, image_path):
     try:
         image_response = requests.get(image_path)
         image_response.raise_for_status()
-        encoded_image = base64.b64encode(
-            image_response.content).decode('utf-8')
+
+        image = Image.open(io.BytesIO(image_response.content))
+        image = image.convert("RGB")  # 이미지가 RGBA인 경우 대비
+        image.thumbnail((512, 512))  # 이미지 크기 조정
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=85)
+        encoded_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
     except requests.exceptions.RequestException as e:
         print(f"Error downloading image: {e}")
         return None
@@ -29,7 +37,8 @@ def get_image_description(major_category, image_path):
         "contents": [
             {
                 "parts": [
-                    {"text": f"""
+                    {
+                        "text": f"""
                      다음 {major_category} 의류 이미지를 분석하여 JSON 형식으로 카테고리와 스타일을 %로 반환해줘.
                      답변은 아래와 같은 형식으로 줘.
                      ```json
@@ -64,29 +73,22 @@ def get_image_description(major_category, image_path):
                      ]
                      }}
                      ```
-                     """},
-                    {
-                        "inline_data": {
-                            "mime_type": "image/jpeg",
-                            "data": encoded_image
-                        }
-                    }
+                     """
+                    },
+                    {"inline_data": {"mime_type": "image/jpeg", "data": encoded_image}},
                 ]
             }
         ]
     }
 
-    # 공식문서 확인 상 Header에 API Key 포함 필요
-    # 하지만 추 후에는 URL 파라미터로 수정할 예정 (GMS용)
-    headers = {
-        "x-goog-api-key": GEMINI_API_KEY,
-        "Content-Type": "application/json"
-    }
+    headers = {"Content-Type": "application/json"}
+
+    # GMS 사용 GEMINI API URL 및 키 설정
+    POST_URL = f"{GEMINI_API_URL}?key={GEMINI_API_KEY}"
 
     try:
         # Gemini API에 POST 요청
-        response = requests.post(
-            GEMINI_API_URL, headers=headers, json=json_payload)
+        response = requests.post(POST_URL, headers=headers, json=json_payload)
         # 응답 상태 코드 확인
         # 오류 발생 시 예외 처리
         response.raise_for_status()
@@ -95,8 +97,7 @@ def get_image_description(major_category, image_path):
         data = response.json()
 
         # 응답에서 텍스트 추출
-        text = data.get("candidates")[0].get(
-            "content").get("parts")[0].get("text")
+        text = data.get("candidates")[0].get("content").get("parts")[0].get("text")
         return text
     except requests.exceptions.RequestException as e:
         print(f"Error from Gemini API: {e}")
@@ -112,7 +113,7 @@ def get_text_embedding(text):
 
     # text에서 ```json ... ``` 부분을 추출하는 정규 표현식
     # DOTALL(S) - .(dot)이 줄바꿈 문자를 포함해 모든 문자와 매치될 수 있게 한다.
-    match = re.search(r'```json\s*(.*?)\s*```', text, re.DOTALL)
+    match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
     if not match:
         print("No JSON code block found.")
         return None, None
