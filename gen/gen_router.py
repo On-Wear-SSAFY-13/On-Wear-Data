@@ -22,7 +22,7 @@ router = APIRouter(
 
 
 @router.get("/health")
-async def health_check(isConnected: bool) -> dict:
+async def health_check(isConnected: bool = False) -> dict:
     if isConnected:
         """
         SpringBoot와의 연결 테스트용 엔드포인트
