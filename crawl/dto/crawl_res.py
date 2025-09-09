@@ -10,9 +10,9 @@ class ParsingGoodRes(BaseModel):
     brand_en: str
     brand: str
     price: int
-    category: str
-    subCategory: str
-    categoryList: List[dict]
+    majorCategory: str # 상품 대분류 ex. 상의
+    subCategory: str # 상품 중분류 ex. manToman_sweat
+    minorCategoryList: List[dict] # 상품 소분류 (Gemini 기반 카테고리)
     styleList: List[dict]
     origin_url: str
     crawled_at: str
