@@ -33,15 +33,22 @@ async def start_crawling():
     """
     데이터 수집 및 MongoDB 업로드
     """
-    example_data = crawl_service.start()
+    try:
+        example_data = crawl_service.start()
 
-    if not isinstance(example_data, dict):
-        status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
-        return {
-            "status": status_code,
-            "message": "Crawling failed",
-            "data": None,
+        response_data = {
+            "status": status.HTTP_200_OK,
+            "message": "Crawling and data upload successful",
+            "data": example_data,
         }
 
-    status_code = status.HTTP_200_OK
-    return {"status": status_code, "message": "Crawling started", "data": example_data}
+        validated_response = crawl_res.CrawlRes(**response_data)
+
+        return validated_response
+    except Exception as e:
+        logger.error(f"Error during crawling or data upload: {e}")
+        return {
+            "status": status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "message": f"Error during crawling or data upload: {e}",
+            "data": [],
+        }
