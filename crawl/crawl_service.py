@@ -41,14 +41,12 @@ def start() -> dict:
                 parsed_data = parsing(data, key, sub_category)
 
                 if not parsed_data:
-                    logger.warning(
-                        f"No data parsed for category {key} from URL {url}")
+                    logger.warning(f"No data parsed for category {key} from URL {url}")
                     continue
 
                 data_list.extend(parsed_data)
 
-                path_info = os.path.dirname(
-                    os.path.abspath(__file__)) + "/data"
+                path_info = os.path.dirname(os.path.abspath(__file__)) + "/data"
 
                 if not os.path.exists(path_info):
                     os.makedirs(path_info)
@@ -68,7 +66,7 @@ def start() -> dict:
     return_data = data_list[0]
     return_data.pop("_id", None)
 
-    return return_data
+    return [return_data]  # 예시 데이터 반환, 기존 리스트 형태이기에 리스트 형태로 반환
 
 
 def crawl(page: str) -> str:
