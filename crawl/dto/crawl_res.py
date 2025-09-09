@@ -3,14 +3,17 @@ from typing import List
 
 
 class ParsingGoodRes(BaseModel):
-    id: int
+    id: str
+    rank: int
     name: str
     thumbnail: str
-    gender: str
     brand_en: str
     brand: str
-    category: str
     price: int
+    category: str
+    subCategory: str
+    categoryList: List[dict]
+    styleList: List[dict]
     origin_url: str
     crawled_at: str
 
