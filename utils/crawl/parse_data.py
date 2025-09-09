@@ -4,7 +4,11 @@ import re
 from datetime import datetime
 from crawl.dto import crawl_res, crawl_req
 from utils.crawl.gemini import get_list
+from utils.crawl.s3 import upload_boto, connect_s3
 from utils.logging import logger
+
+
+s3 = connect_s3()
 
 
 def output_json(path, json_list):
@@ -39,24 +43,35 @@ def parsing(
                     good = {}
 
                     category_list, style_list = get_list(
-                        major_category=key,
-                        image_path=product.get("image").get("url")
+                        major_category=key, image_path=product.get("image").get("url")
+                    )
+
+                    s3_directory = "upper" if key == "상의" else "lower"
+                    s3_directory = f"{s3_directory}/{sub_category}"
+
+                    s3_url = upload_boto(
+                        s3=s3,
+                        category=s3_directory,
+                        id=product.get("id"),
+                        img_url=product.get("image").get("url"),
                     )
 
                     if not category_list or not style_list:
                         logger.warning(
-                            f"Skipping product due to missing category or style list: {product.get('id')}")
+                            f"Skipping product due to missing category or style list: {product.get('id')}"
+                        )
                         continue
 
-                    product_info = product["image"]["onClickLike"]["eventLog"]["amplitude"]["payload"]
+                    product_info = product["image"]["onClickLike"]["eventLog"][
+                        "amplitude"
+                    ]["payload"]
                     good["id"] = product.get("id")
                     good["rank"] = product.get("image").get("rank")
                     good["name"] = product_info.get("product_name")
-                    good["thumbnail"] = product.get("image").get("url")
+                    good["thumbnail"] = s3_url
                     good["brand_en"] = product_info.get("brand_id")
                     good["brand"] = product_info.get("brand_name")
-                    good["price"] = get_int_value(
-                        product_info.get("original_price"))
+                    good["price"] = get_int_value(product_info.get("original_price"))
                     good["category"] = key
                     good["subCategory"] = sub_category
                     good["categoryList"] = category_list
@@ -66,8 +81,7 @@ def parsing(
 
                     return_data.append(good)
                 except Exception as e:
-                    logger.error(
-                        f"Error parsing product {product.get('id')}: {e}")
+                    logger.error(f"Error parsing product {product.get('id')}: {e}")
                     continue
 
     return return_data
