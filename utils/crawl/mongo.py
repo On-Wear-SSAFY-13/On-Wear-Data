@@ -19,6 +19,10 @@ def connect_collection(collection_name):
     return collection
 
 
+def read_collection_data(collection):
+    return list(collection.find())
+
+
 def upload_data(collection_name, data):
     try:
         collection = connect_collection(collection_name)
@@ -36,4 +40,14 @@ def upload_bulk_data(collection_name, datas):
         return "success"
     except Exception as e:
         print(f"Error uploading bulk data to {collection_name}: {e}")
+        return "failed"
+
+
+def update_data(collection, _id, new_data):
+    try:
+        query = {"_id": _id}
+        collection.update_one(query, {"$set": new_data})
+        return "success"
+    except Exception as e:
+        print(f"Error updating data in {collection.name}: {e}")
         return "failed"
