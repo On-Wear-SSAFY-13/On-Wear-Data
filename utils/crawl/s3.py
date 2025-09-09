@@ -14,6 +14,8 @@ S3_KEY_ID = os.getenv("S3_KEY_ID")
 S3_SECRET_ACCESS_KEY = os.getenv("S3_SECRET_ACCESS_KEY")
 S3_REGION = os.getenv("S3_REGION")
 
+BASE_S3_URL = f"https://{S3_BUCKET_NAME}.s3.{S3_REGION}.amazonaws.com/"
+
 
 def connect_s3():
     s3 = boto3.client(
@@ -31,9 +33,9 @@ def upload_boto(s3, category, id, img_url):
 
     img = BytesIO(response.content)
 
-    s3url = f"https://{S3_BUCKET_NAME}.s3.{S3_REGION}.amazonaws.com/{category}/{id}.jpg"
-
     key = f"{category}/{id}.jpg"
+
+    s3url = BASE_S3_URL + key
 
     try:
         s3.head_object(Bucket=S3_BUCKET_NAME, Key=key)
