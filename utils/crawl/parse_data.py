@@ -65,16 +65,16 @@ def parsing(
                     product_info = product["image"]["onClickLike"]["eventLog"][
                         "amplitude"
                     ]["payload"]
-                    good["id"] = product.get("id")
+                    good["id"] = int(product.get("id"))
                     good["rank"] = product.get("image").get("rank")
                     good["name"] = product_info.get("product_name")
                     good["thumbnail"] = s3_url
                     good["brand_en"] = product_info.get("brand_id")
                     good["brand"] = product_info.get("brand_name")
                     good["price"] = get_int_value(product_info.get("original_price"))
-                    good["category"] = key
+                    good["majorCategory"] = key
                     good["subCategory"] = sub_category
-                    good["categoryList"] = category_list
+                    good["minorCategoryList"] = category_list
                     good["styleList"] = style_list
                     good["originUrl"] = product_info.get("url")
                     good["crawledAt"] = datetime.now()
