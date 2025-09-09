@@ -65,7 +65,7 @@ def parsing(
                     product_info = product["image"]["onClickLike"]["eventLog"][
                         "amplitude"
                     ]["payload"]
-                    good["id"] = int(product.get("id"))
+                    good["id"] = product.get("id")
                     good["rank"] = product.get("image").get("rank")
                     good["name"] = product_info.get("product_name")
                     good["thumbnail"] = s3_url
