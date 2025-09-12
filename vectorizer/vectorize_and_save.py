@@ -36,7 +36,7 @@ def vectorize_text(item_data, model):
 def vectorize_weighted_features(item_data, all_unique_features_dict):
     vector = np.zeros(len(all_unique_features_dict))
     
-    for feature_list in [item_data.get('categoryList', []), item_data.get('styleList', [])]:
+    for feature_list in [item_data.get('minorCategoryList', []), item_data.get('styleList', [])]:
         for feature in feature_list:
             name = feature.get('name')
             percentage = feature.get('percentage', 0)
