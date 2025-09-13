@@ -14,7 +14,7 @@ load_dotenv()
 # 벡터 저장해줄 DB컬렉션을 적어줌
 MONGO_URI = os.getenv("DB_MONGO_URI")
 DB_NAME = os.getenv("DB_MONGO_DB")
-COLLECTION_NAME = os.getenv("new_products_vector")
+COLLECTION_NAME = "new_products_vector"
 
 
 #  mongoDB에 저장하는 함수

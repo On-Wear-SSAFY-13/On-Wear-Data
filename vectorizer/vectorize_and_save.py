@@ -5,6 +5,7 @@ import numpy as np
 from sklearn.feature_extraction import DictVectorizer
 from sentence_transformers import SentenceTransformer
 from database import get_mongo_client
+from dotenv import load_dotenv
 
 # db 저장 함수 불러옴
 from .save_into_database import save_vectors_to_mongo
@@ -21,6 +22,10 @@ COLLECTION_NAME = 'products'
 
 client = get_mongo_client()
 collection = client[DB_NAME][COLLECTION_NAME]
+
+
+if not MONGO_URI or not DB_NAME:
+    raise ValueError("환경변수 DB_MONGO_URI 또는 DB_MONGO_DB가 설정되지 않았습니다.")
 
 all_items = list(collection.find({}))
 

@@ -11,7 +11,7 @@ PRODUCTS_COLLECTION_NAME = "products_vectors"
 USER_COLLECTION_NAME = 'user_vectors'
 
 # 벡터 차원 상수 정의 (정수형으로 변경)
-VECTOR_DIMENSION = 2185
+VECTOR_DIMENSION = 743
 
 # DB에서 상품 벡터를 가져오는 함수
 def get_item_vector_from_db(item_id: str):
