@@ -4,7 +4,7 @@ import os
 import numpy as np
 from sklearn.feature_extraction import DictVectorizer
 from sentence_transformers import SentenceTransformer
-from app.database import get_mongo_client
+from database import get_mongo_client
 
 # db 저장 함수 불러옴
 from .save_into_database import save_vectors_to_mongo
@@ -16,7 +16,7 @@ sbert_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
 # 제품 데이터 들고올 DB 컬렉션을 적어줌
 MONGO_URI = os.getenv("DB_MONGO_URI")
 DB_NAME = os.getenv("DB_MONGO_DB")
-COLLECTION_NAME = os.getenv("DB_MONGO_PRODUCTS")
+COLLECTION_NAME = 'products'
 
 
 client = get_mongo_client()
@@ -74,12 +74,12 @@ def get_final_vectors(items, sbert_model):
         weighted_vector = vectorize_weighted_features(item, all_unique_features_dict)
         
         # 기타 카테고리 정보 벡터화 (학습된 Vectorizer 사용)
-        brand_gender_features = {'brand': item.get('brand', ''), 'gender': item.get('gender', '')}
-        brand_gender_vector = brand_gender_vectorizer.transform([brand_gender_features]).flatten()
+        # brand_gender_features = {'brand': item.get('brand', ''), 'gender': item.get('gender', '')}
+        # brand_gender_vector = brand_gender_vectorizer.transform([brand_gender_features]).flatten()
 
 
         # 최종 결합: 텍스트 + 가중치 특징 + 기타 카테고리 특징
-        combined_vector = np.concatenate((text_vector, weighted_vector, brand_gender_vector))
+        combined_vector = np.concatenate((text_vector, weighted_vector))
         final_vectors[item_id] = combined_vector
 
     return final_vectors

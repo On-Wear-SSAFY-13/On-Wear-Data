@@ -2,21 +2,22 @@ import numpy as np
 import os
 from typing import List, Optional
 from pymongo import MongoClient
-from sentence_transformers import SentenceTransformer
 from pydantic import BaseModel
 
+# ⭐️ DB 환경 변수명 수정: DB_NAME으로 변경
 MONGO_URI = os.getenv("DB_MONGO_URI")
-DB_NAME = os.getenv("DB_MONGO_DB")
-COLLECTION_NAME = ""
+DB_NAME = os.getenv("DB_NAME") 
+PRODUCTS_COLLECTION_NAME = "products_vectors"
+USER_COLLECTION_NAME = 'user_vectors'
 
-# 벡터 차원 상수 정의 필요
-VECTOR_DIMENSION = ''
+# 벡터 차원 상수 정의 (정수형으로 변경)
+VECTOR_DIMENSION = 2185
 
-# DB에서 상품 벡터를 가져오는 함수 (이 함수도 여기에 위치)
+# DB에서 상품 벡터를 가져오는 함수
 def get_item_vector_from_db(item_id: str):
     client = MongoClient(MONGO_URI)
     try:
-        collection = client[DB_NAME][COLLECTION_NAME] 
+        collection = client[DB_NAME][PRODUCTS_COLLECTION_NAME] 
         item = collection.find_one({"_id": item_id})
         if item and 'vector' in item:
             return np.array(item['vector'])
@@ -44,27 +45,28 @@ def create_user_profile_vector_logic(actions:List[UserAction]):
         weight = 0
         
         # 행동 타입에 따라 벡터를 가져오고 가중치를 부여
-        if action.actionType == 'like':
+        # itemId의 존재 여부를 명확히 체크하여 None 값으로 인한 에러 방지
+        if action.actionType == 'like' and action.itemId:
             vector = get_item_vector_from_db(action.itemId)
-            # weight = 5 # 찜에 대한 높은 가중치
-        # elif action.actionType == 'goDetail':
-        #     vector = get_item_vector_from_db(action.itemId)
-        #     weight = 2 # 상세 페이지 이동에 대한 중간 가중치
-        # elif action.actionType == 'search':
-        #     vector = vectorize_search_term(action.searchTerm)
-        #     weight = 1 # 검색에 대한 낮은 가중치
+            weight = 5
+        elif action.actionType == 'goDetail' and action.itemId:
+            vector = get_item_vector_from_db(action.itemId)
+            weight = 2
         
-        # 이 부분 추후에 계산 수정이 필요하지 않을까 함!!
+        # 주석 처리된 검색 로직은 제외
+        # elif action.actionType == 'search' and action.searchTerm:
+        #     vector = vectorize_search_term(action.searchTerm)
+        #     weight = 1
+        
         if vector is not None and weight > 0:
-            weighted_vectors.append(vector)
-            # weighted_vectors.append(vector * weight)
+            weighted_vectors.append(vector * weight)
 
     if weighted_vectors:
         user_profile_vector = np.mean(weighted_vectors, axis=0)
         try:
             client = MongoClient(MONGO_URI)
-            collection = client[DB_NAME][COLLECTION_NAME]
-            user_id = actions[0].userId # 첫 번째 행동에서 사용자 ID를 가져옴
+            collection = client[DB_NAME][USER_COLLECTION_NAME]
+            user_id = actions[0].userId
             db_doc = {
                 "_id": user_id,
                 "profile_vector": user_profile_vector.tolist(),

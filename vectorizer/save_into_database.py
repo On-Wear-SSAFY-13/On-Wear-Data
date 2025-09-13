@@ -3,7 +3,7 @@ import os
 from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo import UpdateOne
-from app.database import get_mongo_client
+from database import get_mongo_client
 
 # 실행시 안된다면
 # python -m scripts.save_into_database
@@ -14,7 +14,7 @@ load_dotenv()
 # 벡터 저장해줄 DB컬렉션을 적어줌
 MONGO_URI = os.getenv("DB_MONGO_URI")
 DB_NAME = os.getenv("DB_MONGO_DB")
-COLLECTION_NAME = os.getenv("DB_MONGO_PRODUCTS_VECTOR")
+COLLECTION_NAME = os.getenv("new_products_vector")
 
 
 #  mongoDB에 저장하는 함수
