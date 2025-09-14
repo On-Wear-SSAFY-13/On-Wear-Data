@@ -27,8 +27,7 @@ def get_image_description(major_category, image_path):
         buffer = io.BytesIO()
         image.save(buffer, format="JPEG", quality=85)
         encoded_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
-    except requests.exceptions.RequestException as e:
-        print(f"Error downloading image: {e}")
+    except:
         return None
 
     # Gemini API에 요청할 JSON 페이로드 구성
@@ -100,11 +99,7 @@ def get_image_description(major_category, image_path):
         text = data.get("candidates")[0].get(
             "content").get("parts")[0].get("text")
         return text
-    except requests.exceptions.RequestException as e:
-        print(f"Error from Gemini API: {e}")
-        return None
-    except (IndexError, KeyError) as e:
-        print(f"Unexpected API response structure: {e}")
+    except:
         return None
 
 
@@ -116,7 +111,6 @@ def get_text_embedding(text):
     # DOTALL(S) - .(dot)이 줄바꿈 문자를 포함해 모든 문자와 매치될 수 있게 한다.
     match = re.search(r"```json\s*(.*?)\s*```", text, re.DOTALL)
     if not match:
-        print("No JSON code block found.")
         return None, None
 
     # JSON 문자열을 추출한다.
@@ -128,8 +122,7 @@ def get_text_embedding(text):
         category = data.get("category")
         style = data.get("style")
         return category, style
-    except json.JSONDecodeError as e:
-        print(f"Error decoding JSON: {e}")
+    except:
         return None, None
 
 
