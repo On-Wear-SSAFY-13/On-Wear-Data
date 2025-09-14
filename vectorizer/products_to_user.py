@@ -3,6 +3,7 @@ import os
 from typing import List, Optional
 from pymongo import MongoClient
 from pydantic import BaseModel
+from bson import ObjectId
 
 # ⭐️ DB 환경 변수명 수정: DB_NAME으로 변경
 MONGO_URI = os.getenv("DB_MONGO_URI")
@@ -17,8 +18,13 @@ VECTOR_DIMENSION = 743
 def get_item_vector_from_db(item_id: str):
     client = MongoClient(MONGO_URI)
     try:
-        collection = client[DB_NAME][PRODUCTS_COLLECTION_NAME] 
-        item = collection.find_one({"_id": item_id})
+        collection = client[DB_NAME][PRODUCTS_COLLECTION_NAME]
+        try:
+            object_id = ObjectId(item_id)
+        except Exception:
+            object_id = item_id
+
+        item = collection.find_one({"_id": object_id})
         if item and 'vector' in item:
             return np.array(item['vector'])
         return None
