@@ -1,5 +1,5 @@
 import os
-from utils.logging import logger
+from utils.fast_logging import logger
 from crawl.dto import crawl_res
 
 from . import crawl_service

@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 from utils.mongo import upload_bulk_data
 from utils.parse_data import output_json, parsing
-from utils.logging import logger
+from utils.fast_logging import logger
 
 load_dotenv()
 
@@ -41,14 +41,12 @@ def start() -> dict:
                 parsed_data = parsing(data, key, sub_category)
 
                 if not parsed_data:
-                    logger.warning(
-                        f"No data parsed for category {key} from URL {url}")
+                    logger.warning(f"No data parsed for category {key} from URL {url}")
                     continue
 
                 data_list.extend(parsed_data)
 
-                path_info = os.path.dirname(
-                    os.path.abspath(__file__)) + "/data"
+                path_info = os.path.dirname(os.path.abspath(__file__)) + "/data"
 
                 if not os.path.exists(path_info):
                     os.makedirs(path_info)

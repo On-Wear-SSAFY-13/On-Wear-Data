@@ -5,7 +5,7 @@ from datetime import datetime
 from crawl.dto import crawl_res, crawl_req
 from utils.gemini import get_list
 from utils.s3 import upload_boto, connect_s3
-from utils.logging import logger
+from utils.fast_logging import logger
 
 
 s3 = connect_s3()
@@ -43,8 +43,7 @@ def parsing(
                     good = {}
 
                     category_list, style_list = get_list(
-                        major_category=key, image_path=product.get(
-                            "image").get("url")
+                        major_category=key, image_path=product.get("image").get("url")
                     )
 
                     s3_directory = "upper" if key == "상의" else "lower"
@@ -72,8 +71,7 @@ def parsing(
                     good["thumbnail"] = s3_url
                     good["brand_en"] = product_info.get("brand_id")
                     good["brand"] = product_info.get("brand_name")
-                    good["price"] = get_int_value(
-                        product_info.get("original_price"))
+                    good["price"] = get_int_value(product_info.get("original_price"))
                     good["majorCategory"] = key
                     good["subCategory"] = sub_category
                     good["minorCategoryList"] = category_list
@@ -83,8 +81,7 @@ def parsing(
 
                     return_data.append(good)
                 except Exception as e:
-                    logger.error(
-                        f"Error parsing product {product.get('id')}: {e}")
+                    logger.error(f"Error parsing product {product.get('id')}: {e}")
                     continue
 
     return return_data
