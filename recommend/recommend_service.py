@@ -2,10 +2,15 @@ from datetime import datetime
 import numpy as np
 import pickle
 import os
+
+import pymongo
 from utils.mysql import execute_query
 from utils.mongo import connect_collection
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from sentence_transformers import SentenceTransformer
+
+from utils.vectorize_and_save import get_final_vectors
 
 
 # 전역 캐시 변수
@@ -19,7 +24,7 @@ def get_user_likes(member_id):
     query = "SELECT product_id FROM like_product WHERE member_id = %s"
     results = execute_query(query, (member_id,))
     if results is not None:
-        return [row['product_id'] for row in results]
+        return [row["product_id"] for row in results]
     return []
 
 
@@ -32,23 +37,32 @@ def get_product_vectors():
         return _product_vectors_cache, _product_ids_cache, _vectorizer_cache
 
     # 파일 캐시 확인
-    cache_file = 'product_vectors_cache.pkl'
+    cache_file = "product_vectors_cache.pkl"
     if os.path.exists(cache_file):
         try:
-            with open(cache_file, 'rb') as f:
+            with open(cache_file, "rb") as f:
                 data = pickle.load(f)
-                _product_vectors_cache = data['vectors']
-                _product_ids_cache = data['ids']
-                _vectorizer_cache = data['vectorizer']
+                _product_vectors_cache = data["vectors"]
+                _product_ids_cache = data["ids"]
+                _vectorizer_cache = data["vectorizer"]
                 return _product_vectors_cache, _product_ids_cache, _vectorizer_cache
         except:
             pass
 
     collection = connect_collection("products")
-    products = list(collection.find({}, {
-        'id': 1, 'brand': 1, 'subCategory': 1, 'majorCategory': 1,
-        'styleList': 1, 'minorCategoryList': 1
-    }))
+    products = list(
+        collection.find(
+            {},
+            {
+                "id": 1,
+                "brand": 1,
+                "subCategory": 1,
+                "majorCategory": 1,
+                "styleList": 1,
+                "minorCategoryList": 1,
+            },
+        )
+    )
 
     # 간단한 벡터화 방식으로 변경 (TF-IDF 사용)
     product_features = []
@@ -64,25 +78,25 @@ def get_product_vectors():
         20% 단위로 1회 이상 반복
         0-19%: 1회, 20-39%: 2회, 40-59%: 3회, 60-79%: 4회, 80-100%: 5회
         """
-        if 'brand' in product:
-            features.append(product['brand'])
-        if 'subCategory' in product:
-            features.append(product['subCategory'])
-        if 'majorCategory' in product:
-            features.append(product['majorCategory'])
+        if "brand" in product:
+            features.append(product["brand"])
+        if "subCategory" in product:
+            features.append(product["subCategory"])
+        if "majorCategory" in product:
+            features.append(product["majorCategory"])
 
-        if 'styleList' in product:
-            for style in product['styleList']:
-                repeat_count = max(1, style['percentage'] // 20)
-                features.extend([style['name']] * repeat_count)
+        if "styleList" in product:
+            for style in product["styleList"]:
+                repeat_count = max(1, style["percentage"] // 20)
+                features.extend([style["name"]] * repeat_count)
 
-        if 'minorCategoryList' in product:
-            for minor in product['minorCategoryList']:
-                repeat_count = max(1, minor['percentage'] // 20)
-                features.extend([minor['name']] * repeat_count)
+        if "minorCategoryList" in product:
+            for minor in product["minorCategoryList"]:
+                repeat_count = max(1, minor["percentage"] // 20)
+                features.extend([minor["name"]] * repeat_count)
 
-        product_features.append(' '.join(features))
-        product_ids.append(product['id'])
+        product_features.append(" ".join(features))
+        product_ids.append(product["id"])
 
     """
     TF-IDF 벡터화 적용
@@ -105,13 +119,13 @@ def get_product_vectors():
 
     # 파일로 캐시 저장
     cache_data = {
-        'vectors': product_vectors,
-        'ids': product_ids,
-        'vectorizer': vectorizer
+        "vectors": product_vectors,
+        "ids": product_ids,
+        "vectorizer": vectorizer,
     }
 
     try:
-        with open(cache_file, 'wb') as f:
+        with open(cache_file, "wb") as f:
             pickle.dump(cache_data, f)
     except:
         pass
@@ -161,17 +175,18 @@ def get_recommendations(member_id, top_k=10):
     if not liked_products:
         return {
             "recommended_products": [],
-            "message": "찜한 상품이 없어서 추천할 수 없습니다."
+            "message": "찜한 상품이 없어서 추천할 수 없습니다.",
         }
 
     # DB에서 벡터 로드하여 사용자 선호도 계산
-    user_vector, product_vectors, product_ids = calculate_user_preference_vector_from_db(
-        liked_products)
+    user_vector, product_vectors, product_ids = (
+        calculate_user_preference_vector_from_db(liked_products)
+    )
 
     if user_vector is None:
         return {
             "recommended_products": [],
-            "message": "벡터 데이터를 찾을 수 없습니다. 벡터를 다시 생성해주세요."
+            "message": "벡터 데이터를 찾을 수 없습니다. 벡터를 다시 생성해주세요.",
         }
 
     # 유사도 계산 (이미 dense 배열이므로 toarray() 불필요)
@@ -201,23 +216,25 @@ def get_recommendations(member_id, top_k=10):
         product_id = product_ids[idx]
         product_info = get_product_by_id(product_id)
         if product_info:
-            recommendations.append({
-                "product_id": product_id,
-                "similarity_score": float(similarity),
-                "name": product_info.get('name', ''),
-                "brand": product_info.get('brand', ''),
-                "price": product_info.get('price', 0),
-                "thumbnail": product_info.get('thumbnail', ''),
-                "originUrl": product_info.get('originUrl', ''),
-                "subCategory": product_info.get('subCategory', ''),
-                "styleList": product_info.get('styleList', [])
-            })
+            recommendations.append(
+                {
+                    "product_id": product_id,
+                    "similarity_score": float(similarity),
+                    "name": product_info.get("name", ""),
+                    "brand": product_info.get("brand", ""),
+                    "price": product_info.get("price", 0),
+                    "thumbnail": product_info.get("thumbnail", ""),
+                    "originUrl": product_info.get("originUrl", ""),
+                    "subCategory": product_info.get("subCategory", ""),
+                    "styleList": product_info.get("styleList", []),
+                }
+            )
 
     result = {
         "recommended_products": recommendations,
         "user_liked_products": liked_products,
         "total_candidates": len(candidate_indices),
-        "message": f"{len(recommendations)}개 상품을 추천했습니다."
+        "message": f"{len(recommendations)}개 상품을 추천했습니다.",
     }
 
     return result
@@ -227,33 +244,45 @@ def get_popular_products(top_k=10):
     """인기상품 조회 (rank 기준)"""
     collection = connect_collection("products")
 
-    popular_products = list(collection.find(
-        {"rank": {"$exists": True, "$ne": None, "$gt": 0}},
-        {
-            'id': 1, 'name': 1, 'brand': 1, 'price': 1,
-            'thumbnail': 1, 'subCategory': 1, 'styleList': 1, 'rank': 1,
-            'originUrl': 1
-        }
-    ).sort("rank", 1).limit(top_k))
+    popular_products = list(
+        collection.find(
+            {"rank": {"$exists": True, "$ne": None, "$gt": 0}},
+            {
+                "id": 1,
+                "name": 1,
+                "brand": 1,
+                "price": 1,
+                "thumbnail": 1,
+                "subCategory": 1,
+                "styleList": 1,
+                "rank": 1,
+                "originUrl": 1,
+            },
+        )
+        .sort("rank", 1)
+        .limit(top_k)
+    )
 
     # 응답 형식 맞추기
     formatted_products = []
     for product in popular_products:
-        formatted_products.append({
-            "product_id": product.get('id', ''),
-            "name": product.get('name', ''),
-            "brand": product.get('brand', ''),
-            "price": product.get('price', 0),
-            "thumbnail": product.get('thumbnail', ''),
-            "originUrl": product.get('originUrl', ''),
-            "subCategory": product.get('subCategory', ''),
-            "styleList": product.get('styleList', []),
-        })
+        formatted_products.append(
+            {
+                "product_id": product.get("id", ""),
+                "name": product.get("name", ""),
+                "brand": product.get("brand", ""),
+                "price": product.get("price", 0),
+                "thumbnail": product.get("thumbnail", ""),
+                "originUrl": product.get("originUrl", ""),
+                "subCategory": product.get("subCategory", ""),
+                "styleList": product.get("styleList", []),
+            }
+        )
 
     return {
         "recommended_products": formatted_products,
         "total_candidates": len(formatted_products),
-        "message": f"인기상품 {len(formatted_products)}개를 조회했습니다."
+        "message": f"인기상품 {len(formatted_products)}개를 조회했습니다.",
     }
 
 
@@ -265,92 +294,8 @@ def clear_cache():
     _vectorizer_cache = None
 
     # 파일 캐시 삭제
-    if os.path.exists('product_vectors_cache.pkl'):
-        os.remove('product_vectors_cache.pkl')
-
-
-def build_and_save_vectors():
-
-    collection = connect_collection("products")
-    vector_collection = connect_collection("product_vectors")
-
-    # 기존 벡터 데이터 삭제
-    vector_collection.delete_many({})
-
-    products = list(collection.find({}, {
-        'id': 1, 'brand': 1, 'subCategory': 1, 'majorCategory': 1,
-        'styleList': 1, 'minorCategoryList': 1
-    }))
-
-    product_features = []
-    product_ids = []
-
-    for product in products:
-        features = []
-
-        if 'brand' in product:
-            features.append(product['brand'])
-        if 'subCategory' in product:
-            features.append(product['subCategory'])
-        if 'majorCategory' in product:
-            features.append(product['majorCategory'])
-
-        if 'styleList' in product:
-            for style in product['styleList']:
-                repeat_count = max(1, style['percentage'] // 20)
-                features.extend([style['name']] * repeat_count)
-
-        if 'minorCategoryList' in product:
-            for minor in product['minorCategoryList']:
-                repeat_count = max(1, minor['percentage'] // 20)
-                features.extend([minor['name']] * repeat_count)
-
-        product_features.append(' '.join(features))
-        product_ids.append(product['id'])
-
-    # TF-IDF 벡터화
-    vectorizer = TfidfVectorizer(max_features=500, stop_words=None)
-    product_vectors = vectorizer.fit_transform(product_features)
-
-    # 벡터 데이터를 MongoDB에 저장
-    vector_documents = []
-
-    # 메타데이터 저장
-    meta_doc = {
-        "type": "metadata",
-        # 500차원 벡터의 각 차원에 해당하는 단어 목록
-        "feature_names": vectorizer.get_feature_names_out().tolist(),
-        # 단어 -> 인덱스 매핑
-        # np.generic 타입을 int로 변환하여 JSON 직렬화 문제 해결
-        "vocab": {k: int(v) if isinstance(v, np.generic) else v for k, v in vectorizer.vocabulary_.items()},
-        # 상품 수
-        "product_count": int(len(product_ids)),
-        # 벡터 차원 수
-        "vector_dimension": int(product_vectors.shape[1]),
-        "created_at": datetime.now(),
-        # 벡터화 파라미터
-        "vectorizer_params": {
-            "max_features": 500,
-            "stop_words": None
-        }
-    }
-    vector_documents.append(meta_doc)
-
-    # 각 상품의 벡터 저장
-    for i, product_id in enumerate(product_ids):
-        vector_array = product_vectors[i].toarray()[0]  # sparse to dense
-        vector_doc = {
-            "type": "vector",
-            "product_id": product_id,
-            "vector": vector_array.tolist(),  # numpy array를 리스트로 변환
-            "vector_norm": float(np.linalg.norm(vector_array))  # 벡터 크기 미리 계산
-        }
-        vector_documents.append(vector_doc)
-
-    # 배치로 저장
-    vector_collection.insert_many(vector_documents)
-
-    return True
+    if os.path.exists("product_vectors_cache.pkl"):
+        os.remove("product_vectors_cache.pkl")
 
 
 def get_vectors_from_db():
@@ -372,8 +317,8 @@ def get_vectors_from_db():
     vectors = []
 
     for doc in vector_docs:
-        product_ids.append(doc['product_id'])
-        vectors.append(doc['vector'])  # 리스트 형태의 벡터
+        product_ids.append(doc["product_id"])
+        vectors.append(doc["vector"])  # 리스트 형태의 벡터
 
     product_vectors = np.array(vectors)  # numpy 배열로 변환
 
@@ -423,3 +368,52 @@ def check_vectors_exist():
         return True
     else:
         return False
+
+
+def build_vectors():
+    sbert_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
+    collection = connect_collection("products")
+    all_items = list(collection.find({}))
+    item_vectors = get_final_vectors(all_items, sbert_model)
+
+    if item_vectors:
+        save_vectors_to_mongo(item_vectors)
+        clear_cache()
+
+        return True
+    return False
+
+
+#  mongoDB에 저장하는 함수
+def save_vectors_to_mongo(item_vectors: dict):
+    """
+    벡터
+    item_vectors (dict): 상품 ID를 키로, 최종 벡터를 값으로 하는 딕셔너리
+    이거는 벡터화한 데이터임
+    """
+    try:
+        collection = connect_collection("new_products_vector")
+
+        # 상품 벡터를 문서(Document) 형태로 변환하여 일괄 처리
+        operations = []
+        for item_id, vector_data in item_vectors.items():
+            # NumPy 배열을 MongoDB에 저장 가능한 파이썬 리스트로 변환
+            vector_list = vector_data.tolist()
+
+            # MongoDB 문서 형식에 맞춰 데이터 준비
+            document = {
+                "_id": item_id,
+                "vector": vector_list,
+            }
+            # _id가 존재하면 업데이트, 없으면 삽입 (upsert=True)
+            operations.append(
+                pymongo.UpdateOne(
+                    {"_id": document["_id"]}, {"$set": document}, upsert=True
+                )
+            )
+
+        if operations:
+            collection.bulk_write(operations, ordered=False)
+
+    except:
+        pass

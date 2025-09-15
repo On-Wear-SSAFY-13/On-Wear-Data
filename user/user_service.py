@@ -5,18 +5,15 @@ from utils.mongo import connect_collection
 from pydantic import BaseModel
 from datetime import datetime
 
-PRODUCTS_COLLECTION_NAME = "products_vectors"
-USER_COLLECTION_NAME = "user_vectors"
-
 # 벡터 차원 상수 정의 (정수형으로 변경)
 VECTOR_DIMENSION = 743
 
 
 # DB에서 상품 벡터를 가져오는 함수
 def get_item_vector_from_db(item_id: str):
-    collection = connect_collection(PRODUCTS_COLLECTION_NAME)
+    collection = connect_collection("new_products_vector")
 
-    item = collection.find_one({"id": item_id})
+    item = collection.find_one({"_id": item_id})
     if item and "vector" in item:
         return np.array(item["vector"])
     return None
@@ -63,7 +60,7 @@ def create_user_profile_vector_logic(actions: List[UserAction]):
     if weighted_vectors:
         user_profile_vector = np.mean(weighted_vectors, axis=0)
         try:
-            collection = connect_collection(USER_COLLECTION_NAME)
+            collection = connect_collection("user_vectors")
             user_id = actions[0].userId
             db_doc = {
                 "_id": user_id,

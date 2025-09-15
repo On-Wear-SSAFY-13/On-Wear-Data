@@ -5,8 +5,6 @@ from sentence_transformers import SentenceTransformer
 
 from utils.mongo import connect_collection
 
-from utils.vector_management import save_vectors_to_mongo
-
 # SBERT 모델 로드
 sbert_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
 
@@ -84,23 +82,3 @@ def get_final_vectors(items, sbert_model):
         final_vectors[item_id] = combined_vector
 
     return final_vectors
-
-
-# 실행 흐름
-# print('2. 상품 데이터 로드')
-# all_items = load_all_items(data_dir, "upper_data.json")
-
-print("3. 최종 결합 벡터 생성")
-item_vectors = get_final_vectors(all_items, sbert_model)
-
-print("\n--- 최종 벡터화 결과 예시 ---")
-if item_vectors:
-    first_item_id = next(iter(item_vectors))
-    sample_vector = item_vectors[first_item_id]
-    print(f"상품 ID: {first_item_id}")
-    print(f"최종 벡터 차원: {sample_vector.shape}")
-    print(f"최종 벡터 (일부):\n{sample_vector[:10]}...")
-    # print(item_vectors[first_item_id])
-    # db에 저장
-    save_vectors_to_mongo(item_vectors)
-    print("DB 저장까지 완료")
