@@ -8,8 +8,6 @@ import os
 from dotenv import load_dotenv
 from fastapi import APIRouter, Query, status
 
-from utils.vector_management import clear_vectors, get_vector_status, rebuild_vectors
-
 load_dotenv()
 
 
@@ -48,8 +46,6 @@ async def recommend(
 
 
 # 벡터 관리 API들
-
-
 @router.post("/vectors/build", status_code=status.HTTP_201_CREATED)
 def create_recommendation_vectors():
     result = build_vectors()
@@ -61,37 +57,3 @@ def create_recommendation_vectors():
             "status": status.HTTP_500_INTERNAL_SERVER_ERROR,
             "message": "벡터 생성 실패",
         }
-
-
-@router.post("/vectors/rebuild", status_code=status.HTTP_201_CREATED)
-async def rebuild_recommendation_vectors():
-    """벡터 재생성 API - 상품 데이터 업데이트 후 호출"""
-    result = rebuild_vectors()
-    if result:
-        return {"status": status.HTTP_201_CREATED, "message": "벡터 재생성 완료"}
-    else:
-        return {
-            "status": status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "message": "벡터 재생성 실패",
-        }
-
-
-@router.get("/vectors/status", status_code=status.HTTP_200_OK)
-async def get_vectors_status():
-    """벡터 상태 조회 API"""
-    status_info = get_vector_status()
-    return {
-        "status": status.HTTP_200_OK,
-        "message": "벡터 상태 조회 성공",
-        "data": status_info,
-    }
-
-
-@router.delete("/vectors", status_code=status.HTTP_204_NO_CONTENT)
-async def clear_recommendation_vectors():
-    """벡터 데이터 삭제 API"""
-    deleted_count = clear_vectors()
-    return {
-        "status": status.HTTP_204_NO_CONTENT,
-        "message": f"벡터 데이터 {deleted_count}개 삭제 완료",
-    }
