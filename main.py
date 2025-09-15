@@ -12,15 +12,16 @@ from typing import List, Optional
 from vectorizer.products_to_user import create_user_profile_vector_logic
 
 
+from crawl import crawl_router
+from gen import gen_router
+from recommend import recommend_router
+
 load_dotenv()
 
 """
 실행에 필요한 라우터 모듈 임포트
 라우터란 SpringBoot의 Controller와 유사한 개념
 """
-# from gen import gen_router
-# from crawl import crawl_router
-from routers import user
 
 """
 FastAPI 애플리케이션 인스턴스 생성
@@ -75,9 +76,11 @@ app.add_middleware(
 """
 라우터 등록
 """
-# app.include_router(gen_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
-# app.include_router(crawl_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
-app.include_router(user.router)
+app.include_router(gen_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
+app.include_router(crawl_router.router,
+                   prefix=os.environ.get("API_ROOT_PREFIX"))
+app.include_router(recommend_router.router,
+                   prefix=os.environ.get("API_ROOT_PREFIX"))
 
 """
 FastAPI 애플리케이션 실행
@@ -90,7 +93,7 @@ FastAPI 애플리케이션 실행
 if __name__ == "__main__":
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
+        host="localhost",
         port=8000,
         reload=False,
         workers=1,

@@ -1,7 +1,5 @@
 import os
 from utils.logging import logger
-from utils.crawl.mongo import upload_bulk_data
-from utils.crawl.parse_data import parsing
 from crawl.dto import crawl_res
 
 from . import crawl_service
