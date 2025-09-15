@@ -30,13 +30,14 @@ async def recommend(
     member_id: Optional[int] = Query(
         None, description="사용자 ID (회원 정보가 없을 시 비회원 추천)"
     ),
-    top_k: int = Query(10, description="추천 상품 수"),
+    page: int = Query(0, ge=0, description="페이지 번호 (0부터 시작)"),
+    size: int = Query(10, gt=0, le=100, description="페이지 당 아이템 수"),
 ):
     recommendations = []
     if member_id is not None:
-        recommendations = get_recommendations(member_id, top_k)
+        recommendations = get_recommendations(member_id, page, size)
     else:
-        recommendations = get_popular_products(top_k)
+        recommendations = get_popular_products(page, size)
 
     return {
         "status": status.HTTP_200_OK,
