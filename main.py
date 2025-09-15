@@ -38,9 +38,9 @@ app = FastAPI(
     title="Image Generation API",
     description="Stable Diffusion 기반 이미지 생성 API",
     version="0.1.0",
-    docs_url=os.environ.get("API_DOCS_URL"),
-    redoc_url=os.environ.get("API_REDOC_URL"),
-    openapi_url=os.environ.get("API_OPENAPI_URL"),
+    # docs_url=os.environ.get("API_DOCS_URL"),
+    # redoc_url=os.environ.get("API_REDOC_URL"),
+    # openapi_url=os.environ.get("API_OPENAPI_URL"),
     debug=True,
     openapi_tags=[
         {

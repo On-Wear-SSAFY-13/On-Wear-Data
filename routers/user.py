@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, AwareDatetime
 from typing import List, Optional
+from datetime import datetime
 
 from vectorizer.products_to_user import create_user_profile_vector_logic
 
@@ -8,7 +9,7 @@ router = APIRouter(prefix="/user-data", tags=["User Profile"])
 
 class UserAction(BaseModel):
     userId: str
-    timestamp: str
+    timestamp: AwareDatetime = datetime.now()
     actionType: str
     itemId: Optional[str] = None
     searchTerm: Optional[str] = None

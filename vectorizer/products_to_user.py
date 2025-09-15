@@ -2,7 +2,7 @@ import numpy as np
 import os
 from typing import List, Optional
 from pymongo import MongoClient
-from pydantic import BaseModel
+from pydantic import BaseModel,AwareDatetime
 from bson import ObjectId
 
 # ⭐️ DB 환경 변수명 수정: DB_NAME으로 변경
@@ -33,7 +33,7 @@ def get_item_vector_from_db(item_id: str):
 
 class UserAction(BaseModel):
     userId: str
-    timestamp: str
+    timestamp: AwareDatetime
     actionType: str
     itemId: Optional[str] = None
     searchTerm: Optional[str] = None
