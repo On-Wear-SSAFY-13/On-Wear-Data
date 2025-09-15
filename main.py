@@ -7,6 +7,10 @@ import os
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+from pydantic import BaseModel
+from typing import List, Optional
+from vectorizer.products_to_user import create_user_profile_vector_logic
+
 
 from crawl import crawl_router
 from gen import gen_router
@@ -18,7 +22,6 @@ load_dotenv()
 실행에 필요한 라우터 모듈 임포트
 라우터란 SpringBoot의 Controller와 유사한 개념
 """
-
 
 """
 FastAPI 애플리케이션 인스턴스 생성
@@ -36,9 +39,9 @@ app = FastAPI(
     title="Image Generation API",
     description="Stable Diffusion 기반 이미지 생성 API",
     version="0.1.0",
-    docs_url=os.environ.get("API_DOCS_URL"),
-    redoc_url=os.environ.get("API_REDOC_URL"),
-    openapi_url=os.environ.get("API_OPENAPI_URL"),
+    # docs_url=os.environ.get("API_DOCS_URL"),
+    # redoc_url=os.environ.get("API_REDOC_URL"),
+    # openapi_url=os.environ.get("API_OPENAPI_URL"),
     debug=True,
     openapi_tags=[
         {
@@ -79,7 +82,6 @@ app.include_router(crawl_router.router,
 app.include_router(recommend_router.router,
                    prefix=os.environ.get("API_ROOT_PREFIX"))
 
-
 """
 FastAPI 애플리케이션 실행
 - host: 서버 호스트 (localhost) => 실제 서비스 시 해당 IP로 변경 필요
@@ -96,3 +98,5 @@ if __name__ == "__main__":
         reload=False,
         workers=1,
     )
+
+
