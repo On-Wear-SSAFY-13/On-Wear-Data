@@ -1,3 +1,5 @@
+# main.py
+
 """
 FastAPI 서버 실행 시 필요한 필수 라이브러리 및 모듈 임포트
 """
@@ -7,14 +9,10 @@ import os
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-from pydantic import BaseModel
-from typing import List, Optional
-from vectorizer.products_to_user import create_user_profile_vector_logic
-
 
 from crawl import crawl_router
-from gen import gen_router
 from recommend import recommend_router
+from user import user_router
 
 load_dotenv()
 
@@ -22,6 +20,7 @@ load_dotenv()
 실행에 필요한 라우터 모듈 임포트
 라우터란 SpringBoot의 Controller와 유사한 개념
 """
+
 
 """
 FastAPI 애플리케이션 인스턴스 생성
@@ -36,19 +35,14 @@ FastAPI 애플리케이션 인스턴스 생성
 - openapi_tags: OpenAPI 태그 설정
 """
 app = FastAPI(
-    title="Image Generation API",
-    description="Stable Diffusion 기반 이미지 생성 API",
+    title="데이터 수집 및 추천 API",
+    description="데이터 수집 및 추천을 위한 FastAPI 서버",
     version="0.1.0",
-    # docs_url=os.environ.get("API_DOCS_URL"),
-    # redoc_url=os.environ.get("API_REDOC_URL"),
-    # openapi_url=os.environ.get("API_OPENAPI_URL"),
+    servers=[{"url": os.environ.get("API_ROOT_URL")}],
+    docs_url=os.environ.get("API_DOCS_URL"),
+    redoc_url=os.environ.get("API_REDOC_URL"),
+    openapi_url=os.environ.get("API_OPENAPI_URL"),
     debug=True,
-    openapi_tags=[
-        {
-            "name": "Image Generation",
-            "description": "이미지 생성 관련 API",
-        }
-    ],
 )
 
 """
@@ -76,11 +70,9 @@ app.add_middleware(
 """
 라우터 등록
 """
-app.include_router(gen_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
-app.include_router(crawl_router.router,
-                   prefix=os.environ.get("API_ROOT_PREFIX"))
-app.include_router(recommend_router.router,
-                   prefix=os.environ.get("API_ROOT_PREFIX"))
+app.include_router(crawl_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
+app.include_router(recommend_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
+app.include_router(user_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
 
 """
 FastAPI 애플리케이션 실행
@@ -98,5 +90,3 @@ if __name__ == "__main__":
         reload=False,
         workers=1,
     )
-
-
