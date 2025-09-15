@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 MONGO_URI = os.getenv("MONGO_URI")
-DATABASE_NAME = os.getenv("DATABASE_NAME")
+DATABASE_NAME = os.getenv("MONGO_DB_NAME")
 
 
 def connect_db():
@@ -28,8 +28,7 @@ def upload_data(collection_name, data):
         collection = connect_collection(collection_name)
         collection.insert_one(data)
         return "success"
-    except Exception as e:
-        print(f"Error uploading data to {collection_name}: {e}")
+    except:
         return "failed"
 
 
@@ -38,8 +37,7 @@ def upload_bulk_data(collection_name, datas):
         collection = connect_collection(collection_name)
         collection.insert_many(datas)
         return "success"
-    except Exception as e:
-        print(f"Error uploading bulk data to {collection_name}: {e}")
+    except:
         return "failed"
 
 
@@ -48,6 +46,5 @@ def update_data(collection, _id, new_data):
         query = {"_id": _id}
         collection.update_one(query, {"$set": new_data})
         return "success"
-    except Exception as e:
-        print(f"Error updating data in {collection.name}: {e}")
+    except:
         return "failed"
