@@ -13,8 +13,7 @@ sbert_model = None
 def get_sbert_model():
     global sbert_model
     if sbert_model is None:
-        sbert_model = SentenceTransformer(
-            "sentence-transformers/all-MiniLM-L6-v2")
+        sbert_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
     return sbert_model
 
 
@@ -68,7 +67,7 @@ def get_final_vectors(items, sbert_model):
     for item in items:
         for feature_list in [
             item.get("minorCategoryList", []),
-            item.get("styleList", [])
+            item.get("styleList", []),
         ]:
             for feature in feature_list:
                 feature_name = feature.get("name")
@@ -88,8 +87,7 @@ def get_final_vectors(items, sbert_model):
         text_vector = vectorize_text(item, sbert_model)
 
         # 가중치 벡터
-        weighted_vector = vectorize_weighted_features(
-            item, all_unique_features_dict)
+        weighted_vector = vectorize_weighted_features(item, all_unique_features_dict)
 
         # 최종 결합: 텍스트 + 가중치 특징
         combined_vector = np.concatenate((text_vector, weighted_vector))
@@ -116,20 +114,21 @@ def save_vectors_to_mongo(item_vectors: dict):
             "product_count": len(item_vectors),
             "vector_dimension": len(sample_vector),
             "created_at": datetime.now(),
-            "vectorization_method": "SBERT_with_weighted_features"
+            "vectorization_method": "SBERT_with_weighted_features",
         }
         vector_documents.append(meta_doc)
 
         # 벡터 데이터 저장
         for item_id, vector_data in item_vectors.items():
-            vector_list = vector_data.tolist() if hasattr(
-                vector_data, 'tolist') else vector_data
+            vector_list = (
+                vector_data.tolist() if hasattr(vector_data, "tolist") else vector_data
+            )
 
             vector_doc = {
                 "type": "vector",
                 "product_id": item_id,
                 "vector": vector_list,
-                "vector_norm": float(np.linalg.norm(vector_data))
+                "vector_norm": float(np.linalg.norm(vector_data)),
             }
             vector_documents.append(vector_doc)
 
@@ -225,8 +224,7 @@ def calculate_user_preference_vector_from_db(liked_product_ids):
     if len(liked_vectors) > 1:
         weights = np.linspace(0.5, 1.0, len(liked_vectors))
         weights = weights / weights.sum()
-        user_preference_vector = np.average(
-            liked_vectors, axis=0, weights=weights)
+        user_preference_vector = np.average(liked_vectors, axis=0, weights=weights)
     else:
         user_preference_vector = np.mean(liked_vectors, axis=0)
 
@@ -247,14 +245,15 @@ def get_recommendations(member_id, page=0, size=10):
                 "total_pages": 0,
                 "has_next": False,
                 "has_previous": page > 1,
-            }
+            },
         }
 
     top_k = max(page * size * 2, 50)
 
     # DB에서 벡터 로드하여 사용자 선호도 계산
-    user_vector, product_vectors, product_ids = calculate_user_preference_vector_from_db(
-        liked_products)
+    user_vector, product_vectors, product_ids = (
+        calculate_user_preference_vector_from_db(liked_products)
+    )
 
     if user_vector is None:
         return {
@@ -266,8 +265,8 @@ def get_recommendations(member_id, page=0, size=10):
                 "total_items": 0,
                 "total_pages": 0,
                 "has_next": False,
-                "has_previous": page > 1
-            }
+                "has_previous": page > 1,
+            },
         }
     # 코사인 유사도 계산
     similarities = cosine_similarity(user_vector, product_vectors).flatten()
@@ -286,9 +285,8 @@ def get_recommendations(member_id, page=0, size=10):
         if i not in liked_indices_set:
             candidate_indices.append((i, similarities[i]))
 
-    # 상위 k개 선택
     candidate_indices.sort(key=lambda x: x[1], reverse=True)
-    top_indices = candidate_indices[:top_k]
+    top_indices = candidate_indices[:top_k]  # 상위 k개 선택
 
     # 상품 정보 조회
     all_recommendations = []
@@ -296,17 +294,19 @@ def get_recommendations(member_id, page=0, size=10):
         product_id = product_ids[idx]
         product_info = get_product_by_id(product_id)
         if product_info:
-            all_recommendations.append({
-                "product_id": product_id,
-                "similarity_score": float(similarity),
-                "name": product_info.get("name", ""),
-                "brand": product_info.get("brand", ""),
-                "price": product_info.get("price", 0),
-                "thumbnail": product_info.get("thumbnail", ""),
-                "originUrl": product_info.get("originUrl", ""),
-                "subCategory": product_info.get("subCategory", ""),
-                "styleList": product_info.get("styleList", []),
-            })
+            all_recommendations.append(
+                {
+                    "product_id": product_id,
+                    "similarity_score": float(similarity),
+                    "name": product_info.get("name", ""),
+                    "brand": product_info.get("brand", ""),
+                    "price": product_info.get("price", 0),
+                    "thumbnail": product_info.get("thumbnail", ""),
+                    "originUrl": product_info.get("originUrl", ""),
+                    "subCategory": product_info.get("subCategory", ""),
+                    "styleList": product_info.get("styleList", []),
+                }
+            )
 
     # 페이징 처리
     total_items = len(all_recommendations)
@@ -332,36 +332,31 @@ def get_recommendations(member_id, page=0, size=10):
             "total_items": total_items,
             "total_pages": total_pages,
             "has_next": end_index < total_items,
-            "has_previous": page > 1
-        }
+            "has_previous": page > 1,
+        },
     }
 
 
 def get_popular_products(page=0, size=10):
     """인기상품 조회 (rank 기준)"""
-    collection1 = connect_collection("upper")
-    collection2 = connect_collection("lower")
-
     limit_per_collection = max(page * size, 100)
 
-    # 각 컬렉션에서 100개 가져오기
-    upper_products = list(collection1.find(
-        {},
-        {
-            'id': 1, 'name': 1, 'brand': 1, 'price': 1,
-            'thumbnail': 1, 'subCategory': 1, 'styleList': 1,
-            'originUrl': 1, 'rank': 1
-        }
-    ).limit(limit_per_collection))
+    find_args = {
+        "id": 1,
+        "name": 1,
+        "brand": 1,
+        "price": 1,
+        "thumbnail": 1,
+        "subCategory": 1,
+        "styleList": 1,
+        "originUrl": 1,
+    }
 
-    lower_products = list(collection2.find(
-        {},
-        {
-            'id': 1, 'name': 1, 'brand': 1, 'price': 1,
-            'thumbnail': 1, 'subCategory': 1, 'styleList': 1,
-            'originUrl': 1, 'rank': 1
-        }
-    ).limit(limit_per_collection))
+    # 각 컬렉션에서 100개 가져오기
+    collection1 = connect_collection("upper")
+    collection2 = connect_collection("lower")
+    upper_products = list(collection1.find({}, find_args).limit(limit_per_collection))
+    lower_products = list(collection2.find({}, find_args).limit(limit_per_collection))
 
     all_products = upper_products + lower_products  # 두 컬렉션의 상품을 합치기
     random.shuffle(all_products)  # 랜덤으로 섞기
@@ -369,23 +364,24 @@ def get_popular_products(page=0, size=10):
     # 페이징 처리
     total_items = len(all_products)
     total_pages = (total_items + size - 1) // size
-    start_index = (page - 1) * size
+    start_index = page * size
     end_index = start_index + size
     paginated_products = all_products[start_index:end_index]
 
-    # 응답 형식 맞추기
     formatted_products = []
     for product in paginated_products:
-        formatted_products.append({
-            "product_id": product.get("id", ""),
-            "name": product.get("name", ""),
-            "brand": product.get("brand", ""),
-            "price": product.get("price", 0),
-            "thumbnail": product.get("thumbnail", ""),
-            "originUrl": product.get("originUrl", ""),
-            "subCategory": product.get("subCategory", ""),
-            "styleList": product.get("styleList", [])
-        })
+        formatted_products.append(
+            {
+                "product_id": product.get("id", ""),
+                "name": product.get("name", ""),
+                "brand": product.get("brand", ""),
+                "price": product.get("price", 0),
+                "thumbnail": product.get("thumbnail", ""),
+                "originUrl": product.get("originUrl", ""),
+                "subCategory": product.get("subCategory", ""),
+                "styleList": product.get("styleList", []),
+            }
+        )
 
     return {
         "recommended_products": formatted_products,
@@ -395,8 +391,8 @@ def get_popular_products(page=0, size=10):
             "total_items": total_items,
             "total_pages": total_pages,
             "has_next": end_index < total_items,
-            "has_previous": page > 1
-        }
+            "has_previous": page > 1,
+        },
     }
 
 
