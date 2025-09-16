@@ -3,9 +3,9 @@ import re
 
 from datetime import datetime
 from crawl.dto import crawl_res, crawl_req
-from utils.crawl.gemini import get_list
-from utils.crawl.s3 import upload_boto, connect_s3
-from utils.logging import logger
+from utils.gemini import get_list
+from utils.s3 import upload_boto, connect_s3
+from utils.fast_logging import logger
 
 
 s3 = connect_s3()

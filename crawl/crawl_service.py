@@ -5,9 +5,9 @@ import os
 import time
 from dotenv import load_dotenv
 
-from utils.crawl.mongo import upload_bulk_data
-from utils.crawl.parse_data import output_json, parsing
-from utils.logging import logger
+from utils.mongo import upload_bulk_data
+from utils.parse_data import output_json, parsing
+from utils.fast_logging import logger
 
 load_dotenv()
 
