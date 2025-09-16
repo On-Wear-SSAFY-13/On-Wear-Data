@@ -1,3 +1,4 @@
+from datetime import datetime
 import redis
 from dotenv import load_dotenv
 import os
@@ -18,36 +19,34 @@ def connect_redis():
     )
 
 
-def set_sorted_set(key, mapping):
-    r = connect_redis()
-    r.zadd(key, mapping)
+def save_like_product_rank(product_id: int, score: float = 1):
+    try:
+        r = connect_redis()
+        key = "product:rank:like"
+        r.zincrby(key, score, product_id)
+        return True
+    except Exception as e:
+        print(f"Redis 좋아요 저장 오류: {e}")
+        return False
 
 
-def get_sorted_set(key):
-    r = connect_redis()
-    return r.zrange(key, 0, -1, withscores=True)
+def save_click_product_rank(product_id: int, score: float = 1):
+    try:
+        r = connect_redis()
+        key = f"product:rank:click"
+        r.zincrby(key, score, product_id)
+        return True
+    except Exception as e:
+        print(f"Redis 클릭 저장 오류: {e}")
+        return False
 
 
-def set_hashes(key, mapping):
-    r = connect_redis()
-    r.hset(key, mapping=mapping)
-
-
-def get_hashes(key):
-    r = connect_redis()
-    return r.hgetall(key)
-
-
-def set_list(key, values):
-    r = connect_redis()
-    r.rpush(key, *values)
-
-
-def get_list(key):
-    r = connect_redis()
-    return r.lrange(key, 0, -1)
-
-
-def delete_key(key):
-    r = connect_redis()
-    r.delete(key)
+def save_user_click_history(member_id: str, product_id: int, timestamp: str):
+    try:
+        r = connect_redis()
+        key = f"user:click_history:{member_id}"
+        r.hset(key, product_id, timestamp)
+        return True
+    except Exception as e:
+        print(f"Redis 클릭 히스토리 저장 오류: {e}")
+        return False
