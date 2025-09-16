@@ -20,7 +20,7 @@ class UserAction(BaseModel):
     userId: int
     timestamp: datetime
     actionType: str
-    itemId: Optional[str] = None
+    productId: Optional[str] = None
     searchTerm: Optional[str] = None
 
 

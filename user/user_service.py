@@ -24,7 +24,7 @@ class UserAction(BaseModel):
     userId: int
     timestamp: datetime
     actionType: str
-    itemId: Optional[str] = None
+    productId: Optional[str] = None
     searchTerm: Optional[str] = None
 
 
@@ -42,16 +42,16 @@ def create_user_profile_vector_logic(actions: List[UserAction]):
         weight = 0
 
         # 행동 타입에 따라 벡터를 가져오고 가중치를 부여
-        # itemId의 존재 여부를 명확히 체크하여 None 값으로 인한 에러 방지
-        if action.actionType == "like" and action.itemId:
-            save_like_product_rank(action.itemId)
-            vector = get_item_vector_from_db(action.itemId)
+        # productId의 존재 여부를 명확히 체크하여 None 값으로 인한 에러 방지
+        if action.actionType == "like" and action.productId:
+            save_like_product_rank(action.productId)
+            vector = get_item_vector_from_db(action.productId)
             weight = 5
-        elif action.actionType == "goDetail" and action.itemId:
-            save_click_product_rank(action.itemId)
+        elif action.actionType == "goDetail" and action.productId:
+            save_click_product_rank(action.productId)
             save_user_click_history(
-                action.userId, action.itemId, action.timestamp)
-            vector = get_item_vector_from_db(action.itemId)
+                action.userId, action.productId, action.timestamp)
+            vector = get_item_vector_from_db(action.productId)
             weight = 2
 
         # 주석 처리된 검색 로직은 제외
