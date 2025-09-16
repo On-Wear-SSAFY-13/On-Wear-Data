@@ -311,7 +311,7 @@ def get_recommendations(member_id, page=0, size=10):
     # 페이징 처리
     total_items = len(all_recommendations)
     total_pages = (total_items + size - 1) // size
-    start_index = (page - 1) * size
+    start_index = page * size
     end_index = start_index + size
     paginated_products = all_recommendations[start_index:end_index]
 

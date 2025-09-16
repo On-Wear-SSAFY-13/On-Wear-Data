@@ -18,7 +18,7 @@ router = APIRouter(
 
 class UserAction(BaseModel):
     userId: str
-    timestamp: datetime = datetime
+    timestamp: datetime
     actionType: str
     itemId: Optional[str] = None
     searchTerm: Optional[str] = None
