@@ -28,7 +28,6 @@ pipeline {
                     try {
                         sh '''
                         docker build -t fastapi .
-                        docker run --rm fastapi
                         '''
                     } catch (Exception e) {
                         env.ERROR_LOG = e.getMessage()
