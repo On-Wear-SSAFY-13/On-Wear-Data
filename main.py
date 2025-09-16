@@ -42,6 +42,7 @@ app = FastAPI(
     docs_url=os.environ.get("API_DOCS_URL"),
     redoc_url=os.environ.get("API_REDOC_URL"),
     openapi_url=os.environ.get("API_OPENAPI_URL"),
+    root_path=os.environ.get("API_ROOT_PREFIX"),
     debug=True,
 )
 
@@ -70,9 +71,10 @@ app.add_middleware(
 """
 라우터 등록
 """
-app.include_router(crawl_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
-app.include_router(recommend_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
-app.include_router(user_router.router, prefix=os.environ.get("API_ROOT_PREFIX"))
+app.include_router(crawl_router.router)
+app.include_router(recommend_router.router)
+app.include_router(user_router.router)
+
 
 """
 FastAPI 애플리케이션 실행
