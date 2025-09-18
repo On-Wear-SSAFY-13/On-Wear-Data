@@ -2,6 +2,8 @@ from collections import Counter
 from datetime import datetime
 import random
 import numpy as np
+import pymongo
+from sklearn.feature_extraction import DictVectorizer
 from utils.mysql import execute_query
 from utils.mongo import connect_collection
 from sklearn.metrics.pairwise import cosine_similarity
@@ -13,8 +15,7 @@ sbert_model = None
 def get_sbert_model():
     global sbert_model
     if sbert_model is None:
-        sbert_model = SentenceTransformer(
-            "sentence-transformers/all-MiniLM-L6-v2")
+        sbert_model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
     return sbert_model
 
 
@@ -66,32 +67,32 @@ def get_final_vectors(items, sbert_model):
     # 가중치 특징(category, style) 고유값 목록화
     all_unique_features = set()
     for item in items:
-        for feature_list in [
-            item.get("minorCategoryList", []),
-            item.get("styleList", []),
-        ]:
+        for feature_list in [item.get("categoryList", []), item.get("styleList", [])]:
             for feature in feature_list:
-                feature_name = feature.get("name")
-                if feature_name:
-                    all_unique_features.add(feature_name)
+                all_unique_features.add(feature.get("name"))
 
     all_unique_features_dict = {
         name: i for i, name in enumerate(sorted(list(all_unique_features)))
     }
 
+    # DictVectorizer의 학습을 루프 밖에서 한 번만 수행
+    all_brand_gender_features = [
+        {"brand": item.get("brand", ""), "gender": item.get("gender", "")}
+        for item in items
+    ]
+    brand_gender_vectorizer = DictVectorizer(sparse=False)
+    brand_gender_vectorizer.fit(all_brand_gender_features)
+
     for item in items:
         item_id = item.get("id")
-        if not item_id:
-            continue
 
         # 텍스트 벡터 (SBERT)
         text_vector = vectorize_text(item, sbert_model)
 
-        # 가중치 벡터
-        weighted_vector = vectorize_weighted_features(
-            item, all_unique_features_dict)
+        # 가중치 벡터 (새로운 함수 사용)
+        weighted_vector = vectorize_weighted_features(item, all_unique_features_dict)
 
-        # 최종 결합: 텍스트 + 가중치 특징
+        # 최종 결합: 텍스트 + 가중치 특징 + 기타 카테고리 특징
         combined_vector = np.concatenate((text_vector, weighted_vector))
         final_vectors[item_id] = combined_vector
 
@@ -101,41 +102,31 @@ def get_final_vectors(items, sbert_model):
 def save_vectors_to_mongo(item_vectors: dict):
     """벡터를 MongoDB에 저장"""
     try:
-        vector_collection = connect_collection("product_vectors")
+        vector_collection = connect_collection("new_products_vector")
 
         # 기존 데이터 삭제
         vector_collection.delete_many({})
 
         vector_documents = []
 
-        # 메타데이터 저장
-        sample_vector = next(iter(item_vectors.values()))
-        meta_doc = {
-            "type": "metadata",
-            "model_name": "sentence-transformers/all-MiniLM-L6-v2",
-            "product_count": len(item_vectors),
-            "vector_dimension": len(sample_vector),
-            "created_at": datetime.now(),
-            "vectorization_method": "SBERT_with_weighted_features",
-        }
-        vector_documents.append(meta_doc)
-
-        # 벡터 데이터 저장
+        operations = []
         for item_id, vector_data in item_vectors.items():
-            vector_list = (
-                vector_data.tolist() if hasattr(vector_data, "tolist") else vector_data
+            # NumPy 배열을 MongoDB에 저장 가능한 파이썬 리스트로 변환
+            vector_list = vector_data.tolist()
+
+            # MongoDB 문서 형식에 맞춰 데이터 준비
+            document = {
+                "_id": item_id,
+                "vector": vector_list,
+            }
+            operations.append(
+                pymongo.UpdateOne(
+                    {"_id": document["_id"]}, {"$set": document}, upsert=True
+                )
             )
 
-            vector_doc = {
-                "type": "vector",
-                "product_id": item_id,
-                "vector": vector_list,
-                "vector_norm": float(np.linalg.norm(vector_data)),
-            }
-            vector_documents.append(vector_doc)
-
-        # 배치로 저장
-        vector_collection.insert_many(vector_documents)
+        if operations:
+            vector_collection.bulk_write(operations, ordered=False)
 
     except:
         return False
@@ -226,8 +217,7 @@ def calculate_user_preference_vector_from_db(liked_product_ids):
     if len(liked_vectors) > 1:
         weights = np.linspace(0.5, 1.0, len(liked_vectors))
         weights = weights / weights.sum()
-        user_preference_vector = np.average(
-            liked_vectors, axis=0, weights=weights)
+        user_preference_vector = np.average(liked_vectors, axis=0, weights=weights)
     else:
         user_preference_vector = np.mean(liked_vectors, axis=0)
 
@@ -296,8 +286,7 @@ def get_recommendations(member_id, page=0, size=10):
     if len(liked_vectors) > 1:
         weights = np.linspace(0.5, 1.0, len(liked_vectors))
         weights = weights / weights.sum()
-        user_preference_vector = np.average(
-            liked_vectors, axis=0, weights=weights)
+        user_preference_vector = np.average(liked_vectors, axis=0, weights=weights)
     else:
         user_preference_vector = np.mean(liked_vectors, axis=0)
 
@@ -336,8 +325,8 @@ def get_recommendations(member_id, page=0, size=10):
             "price": 1,
             "thumbnail": 1,
             "originUrl": 1,
-            "styleList": 1
-        }
+            "styleList": 1,
+        },
     )
 
     for product in product_cursor:
@@ -350,16 +339,18 @@ def get_recommendations(member_id, page=0, size=10):
         product_info = product_infos.get(product_id)
 
         if product_info:
-            all_recommendations.append({
-                "productId": product_id,
-                "similarityScore": float(similarity),
-                "productName": product_info.get("name", ""),
-                "productBrand": product_info.get("brand", ""),
-                "productPrice": product_info.get("price", 0),
-                "productImageUrl": product_info.get("thumbnail", ""),
-                "productUrl": product_info.get("originUrl", ""),
-                "styleList": product_info.get("styleList", []),
-            })
+            all_recommendations.append(
+                {
+                    "productId": product_id,
+                    "similarityScore": float(similarity),
+                    "productName": product_info.get("name", ""),
+                    "productBrand": product_info.get("brand", ""),
+                    "productPrice": product_info.get("price", 0),
+                    "productImageUrl": product_info.get("thumbnail", ""),
+                    "productUrl": product_info.get("originUrl", ""),
+                    "styleList": product_info.get("styleList", []),
+                }
+            )
 
     # 9. 페이징 처리
     total_items = len(all_recommendations)
@@ -408,10 +399,8 @@ def get_popular_products(page=0, size=10):
     # 각 컬렉션에서 100개 가져오기
     collection1 = connect_collection("upper")
     collection2 = connect_collection("lower")
-    upper_products = list(collection1.find(
-        {}, find_args).limit(limit_per_collection))
-    lower_products = list(collection2.find(
-        {}, find_args).limit(limit_per_collection))
+    upper_products = list(collection1.find({}, find_args).limit(limit_per_collection))
+    lower_products = list(collection2.find({}, find_args).limit(limit_per_collection))
 
     all_products = upper_products + lower_products  # 두 컬렉션의 상품을 합치기
     random.shuffle(all_products)  # 랜덤으로 섞기
