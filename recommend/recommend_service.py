@@ -3,7 +3,6 @@ from datetime import datetime
 import random
 import numpy as np
 import pymongo
-from sklearn.feature_extraction import DictVectorizer
 from utils.mysql import execute_query
 from utils.mongo import connect_collection
 from sklearn.metrics.pairwise import cosine_similarity
@@ -77,14 +76,6 @@ def get_final_vectors(items, sbert_model):
     all_unique_features_dict = {
         name: i for i, name in enumerate(sorted(list(all_unique_features)))
     }
-
-    # DictVectorizer의 학습을 루프 밖에서 한 번만 수행
-    all_brand_gender_features = [
-        {"brand": item.get("brand", ""), "gender": item.get("gender", "")}
-        for item in items
-    ]
-    brand_gender_vectorizer = DictVectorizer(sparse=False)
-    brand_gender_vectorizer.fit(all_brand_gender_features)
 
     for item in items:
         item_id = item.get("id")
