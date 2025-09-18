@@ -67,7 +67,10 @@ def get_final_vectors(items, sbert_model):
     # 가중치 특징(category, style) 고유값 목록화
     all_unique_features = set()
     for item in items:
-        for feature_list in [item.get("categoryList", []), item.get("styleList", [])]:
+        for feature_list in [
+            item.get("minorCategoryList", []),
+            item.get("styleList", []),
+        ]:
             for feature in feature_list:
                 all_unique_features.add(feature.get("name"))
 
