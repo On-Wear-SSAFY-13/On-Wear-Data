@@ -41,11 +41,14 @@ def save_click_product_rank(product_id: int, score: float = 1):
         return False
 
 
-def save_user_click_history(member_id: str, product_id: int, timestamp: str):
+def save_user_history(member_id: str, product_id: int, timestamp, actionType: str):
     try:
         r = connect_redis()
-        key = f"user:click_history:{member_id}"
-        r.hset(key, product_id, timestamp)
+        key = f"user:history:{member_id}"
+
+        field_name = f"{product_id}_{actionType}"
+
+        r.zadd(key, {field_name: timestamp})
         return True
     except Exception as e:
         print(f"Redis 클릭 히스토리 저장 오류: {e}")

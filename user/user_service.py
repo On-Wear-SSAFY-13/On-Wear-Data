@@ -2,7 +2,11 @@ import numpy as np
 import os
 from typing import List, Optional
 from utils.mongo import connect_collection
-from utils.redis import save_user_click_history, save_click_product_rank, save_like_product_rank
+from utils.redis import (
+    save_click_product_rank,
+    save_like_product_rank,
+    save_user_history,
+)
 from datetime import datetime
 from pydantic import BaseModel
 
@@ -44,15 +48,20 @@ def create_user_profile_vector_logic(actions: List[UserAction]):
         # 행동 타입에 따라 벡터를 가져오고 가중치를 부여
         # productId의 존재 여부를 명확히 체크하여 None 값으로 인한 에러 방지
         if action.actionType == "like" and action.productId:
-            save_like_product_rank(action.productId)
             vector = get_item_vector_from_db(action.productId)
+            save_like_product_rank(action.productId)
             weight = 5
         elif action.actionType == "goDetail" and action.productId:
-            save_click_product_rank(action.productId)
-            save_user_click_history(
-                action.userId, action.productId, action.timestamp)
             vector = get_item_vector_from_db(action.productId)
+            save_click_product_rank(action.productId)
             weight = 2
+
+        save_user_history(
+            member_id=action.userId,
+            product_id=action.productId,
+            timestamp=action.timestamp.timestamp(),
+            actionType=action.actionType,
+        )
 
         # 주석 처리된 검색 로직은 제외
         # elif action.actionType == 'search' and action.searchTerm:
@@ -71,8 +80,7 @@ def create_user_profile_vector_logic(actions: List[UserAction]):
                 "_id": user_id,
                 "profile_vector": user_profile_vector.tolist(),
             }
-            collection.update_one(
-                {"_id": user_id}, {"$set": db_doc}, upsert=True)
+            collection.update_one({"_id": user_id}, {"$set": db_doc}, upsert=True)
             return {
                 "user_profile_vector": user_profile_vector.tolist(),
                 "message": "사용자 벡터가 성공적으로 저장되었습니다.",
