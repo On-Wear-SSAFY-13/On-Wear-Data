@@ -54,3 +54,14 @@ def save_user_history(member_id: str, product_id: int, timestamp, actionType: st
     except Exception as e:
         print(f"Redis 클릭 히스토리 저장 오류: {e}")
         return False
+
+
+def get_user_history(member_id):
+    try:
+        r = connect_redis()
+        key = f"user:history:{member_id}"
+        history = r.zrange(key, 0, -1, withscores=True)
+        return history
+    except Exception as e:
+        print(f"Redis 사용자 히스토리 조회 오류: {e}")
+        return []
