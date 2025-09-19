@@ -1,5 +1,6 @@
 import random
 import os
+from typing import Counter
 
 import numpy as np
 from utils.chroma import get_results_from_chromadb
@@ -96,6 +97,23 @@ def calculate_user_history(user_history):
     return user_vec
 
 
+def get_products_from_ids(ids):
+    find_args = {
+        "_id": 0,
+        "id": 1,
+        "thumbnail": 1,
+        "brand": 1,
+        "name": 1,
+        "price": 1,
+        "originUrl": 1,
+        "styleList": 1,
+    }
+
+    products = list(products_col.find({"id": {"$in": ids}}, find_args))
+
+    return products
+
+
 def get_recommendations(member_id: int, page: int = 0, size: int = 10):
     data = get_user_history(member_id)
 
@@ -103,10 +121,16 @@ def get_recommendations(member_id: int, page: int = 0, size: int = 10):
         return get_popular_products(page, size)
 
     user_vec = calculate_user_history(data)
-    results = get_results_from_chromadb(user_vec)
+    chroma_results = get_results_from_chromadb(user_vec)
+    products = get_products_from_ids(chroma_results["ids"][0])
+    styleTags = Counter()
+    for prod in products:
+        for tag in prod.get("styleList", []):
+            styleTags[tag["name"]] += 1
 
     return {
-        "recommended_products": results,
+        "recommended_products": products,
+        "styleTags": styleTags.most_common(3),
         "pagination": {
             "current_page": page,
             "page_size": size,
@@ -120,7 +144,7 @@ def get_recommendations(member_id: int, page: int = 0, size: int = 10):
 
 def get_popular_products(page=0, size=10):
     """인기상품 조회 (rank 기준)"""
-    limit_per_collection = max(page * size, 100)
+    limit_per_collection = max(page * size, 50)
 
     find_args = {
         "id": 1,
