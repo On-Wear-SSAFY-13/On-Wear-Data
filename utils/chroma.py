@@ -20,6 +20,5 @@ def get_results_from_chromadb(user_vec):
     results = collection.query(
         query_embeddings=[query_vector],
         n_results=100,
-        include=["metadatas", "distances"],
     )
     return results
