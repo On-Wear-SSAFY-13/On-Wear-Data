@@ -1,5 +1,4 @@
 import numpy as np
-import os
 from typing import List, Optional
 from utils.mongo import connect_collection
 from utils.redis import (
@@ -9,9 +8,6 @@ from utils.redis import (
 )
 from datetime import datetime
 from pydantic import BaseModel
-
-# 벡터 차원 상수 정의 (정수형으로 변경)
-VECTOR_DIMENSION = 743
 
 
 # DB에서 상품 벡터를 가져오는 함수
@@ -29,32 +25,20 @@ class UserAction(BaseModel):
     timestamp: datetime
     actionType: str
     productId: Optional[str] = None
-    searchTerm: Optional[str] = None
 
 
-def create_user_profile_vector_logic(actions: List[UserAction]):
+def create_user_session(actions: List[UserAction]):
     if not actions:
         return {
-            "user_profile_vector": np.zeros(VECTOR_DIMENSION).tolist(),
             "message": "전달된 사용자 행동 데이터가 없습니다.",
         }
 
-    weighted_vectors = []
-
     for action in actions:
-        vector = None
-        weight = 0
-
-        # 행동 타입에 따라 벡터를 가져오고 가중치를 부여
-        # productId의 존재 여부를 명확히 체크하여 None 값으로 인한 에러 방지
+        # 행동 유형에 따라 랭킹 및 히스토리 저장
         if action.actionType == "like" and action.productId:
-            vector = get_item_vector_from_db(action.productId)
             save_like_product_rank(action.productId)
-            weight = 5
         elif action.actionType == "goDetail" and action.productId:
-            vector = get_item_vector_from_db(action.productId)
             save_click_product_rank(action.productId)
-            weight = 2
 
         save_user_history(
             member_id=action.userId,
@@ -63,32 +47,6 @@ def create_user_profile_vector_logic(actions: List[UserAction]):
             actionType=action.actionType,
         )
 
-        # 주석 처리된 검색 로직은 제외
-        # elif action.actionType == 'search' and action.searchTerm:
-        #     vector = vectorize_search_term(action.searchTerm)
-        #     weight = 1
-
-        if vector is not None and weight > 0:
-            weighted_vectors.append(vector * weight)
-
-    if weighted_vectors:
-        user_profile_vector = np.mean(weighted_vectors, axis=0)
-        try:
-            collection = connect_collection("user_vectors")
-            user_id = actions[0].userId
-            db_doc = {
-                "_id": user_id,
-                "profile_vector": user_profile_vector.tolist(),
-            }
-            collection.update_one({"_id": user_id}, {"$set": db_doc}, upsert=True)
-            return {
-                "user_profile_vector": user_profile_vector.tolist(),
-                "message": "사용자 벡터가 성공적으로 저장되었습니다.",
-            }
-        except Exception as e:
-            return {"error": "DB 저장 중 오류 발생", "details": str(e)}
-    else:
-        return {
-            "user_profile_vector": np.zeros(VECTOR_DIMENSION).tolist(),
-            "message": "찜 목록이 없어 0벡터를 반환했습니다.",
-        }
+    return {
+        "message": "사용자 행동 데이터가 성공적으로 처리되었습니다.",
+    }
