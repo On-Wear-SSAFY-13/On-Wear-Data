@@ -115,6 +115,8 @@ def get_products_from_ids(ids):
 
 
 def get_recommendations(member_id: int, page: int = 0, size: int = 10):
+    # 함수 시작 시간
+    total_start_time = datetime.now()
     data = get_user_history(member_id)
 
     if not data:
@@ -122,11 +124,26 @@ def get_recommendations(member_id: int, page: int = 0, size: int = 10):
 
     user_vec = calculate_user_history(data)
     chroma_results = get_results_from_chromadb(user_vec)
-    products = get_products_from_ids(chroma_results["ids"][0])
+
+    # 페이지네이션 시작
+    total_items = len(chroma_results["ids"][0])
+    start_idx = page * size
+    end_idx = start_idx + size
+    paginated_ids = chroma_results["ids"][0][start_idx:end_idx]
+
+    # 페이지네이션된 id로 MongoDB 조회
+    products = get_products_from_ids(paginated_ids)
+
     styleTags = Counter()
     for prod in products:
         for tag in prod.get("styleList", []):
             styleTags[tag["name"]] += 1
+    
+    total_pages = (total_items + size - 1) // size
+    
+    # 함수 종료 시간
+    total_end_time = datetime.now()
+    print(f"---------총 소요 시간: {total_end_time - total_start_time}----------")
 
     return {
         "recommended_products": products,
@@ -134,10 +151,10 @@ def get_recommendations(member_id: int, page: int = 0, size: int = 10):
         "pagination": {
             "current_page": page,
             "page_size": size,
-            "total_items": 0,
-            "total_pages": 0,
-            "has_next": False,
-            "has_previous": False,
+            "total_items": total_items,
+            "total_pages": total_pages,
+            "has_next": end_idx < total_items,
+            "has_previous": page > 0,
         },
     }
 
