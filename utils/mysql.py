@@ -1,5 +1,5 @@
 import os
-import pymysql
+import aiomysql
 
 from dotenv import load_dotenv
 
@@ -12,35 +12,22 @@ MYSQL_DB_NAME = os.getenv("MYSQL_DB_NAME")
 MYSQL_PORT = os.getenv("MYSQL_PORT")
 
 
-def get_mysql_connection():
+async def execute_query(query, params=None):
     try:
-        db = pymysql.connect(
+        db = await aiomysql.connect(
             host=MYSQL_URL.split("//")[-1].split(":")[0],
             user=MYSQL_USER,
             password=MYSQL_PASSWORD,
             database=MYSQL_DB_NAME,
             port=int(MYSQL_PORT),
-            cursorclass=pymysql.cursors.DictCursor,
+            cursorclass=aiomysql.cursors.DictCursor,
         )
-
-        cursor = db.cursor()
-
-        return db, cursor
-    except:
-        return None
-
-
-def execute_query(query, params=None):
-    connection_data = get_mysql_connection()
-    if connection_data is None:
-        return None
-
-    db, cursor = connection_data
-    try:
-        cursor.execute(query, params)
-        db.commit()
-        results = cursor.fetchall()
-        return results
+        async with db.cursor() as cursor:
+            await cursor.execute(query, params)
+            if query.strip().upper().startswith(("INSERT", "UPDATE", "DELETE")):
+                await db.commit()
+            results = await cursor.fetchall()
+            return results
     except:
         return None
     finally:
