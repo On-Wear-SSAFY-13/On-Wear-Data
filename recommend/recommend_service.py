@@ -1,27 +1,121 @@
 import random
 import os
+
+import numpy as np
+from utils.chroma import get_results_from_chromadb
 from utils.mongo import connect_collection
 from utils.redis import get_user_history
 from dotenv import load_dotenv
+from datetime import datetime
 
 load_dotenv()
 
 CHROMADB_URL = os.getenv("CHROMADB_URL")
 
+products_col = connect_collection("products")
+vectors_col = connect_collection("new_products_vector")
 
-def get_recommendations(member_id: int, page: int = 0, size: int = 10):
-    user_history = get_user_history(member_id)
 
-    if not user_history:
-        return get_popular_products(page, size)
+def get_ordered_docs(user_history):
+    event_product_ids = [v.split("_")[0] for v, _ in user_history]
 
+    docs = list(products_col.find({"id": {"$in": event_product_ids}}))
+
+    ordered_docs = [
+        next(doc for doc in docs if doc["id"] == eid) for eid in event_product_ids
+    ]
+    return ordered_docs
+
+
+def get_pid_to_vec(ordered_docs):
+    pid_to_vec = {}
+
+    for doc in ordered_docs:
+        prod_id = str(doc["id"])  # 사람이 보는 상품 id (event 기준)
+        prod_oid = doc["_id"]  # products._id (new_products_vector.product_id 참조)
+
+        vector_doc = vectors_col.find_one(
+            {"_id": prod_id, "image_vector": {"$exists": True}},
+        )
+
+        if not vector_doc:
+            continue
+
+        pid_to_vec[prod_id] = np.array(vector_doc["image_vector"])
+
+    return pid_to_vec
+
+
+def calculate_time_weighted_score(user_history):
+    deltas = [
+        user_history[i][1] - user_history[i - 1][1] for i in range(1, len(user_history))
+    ]
+    recency_scores = [1 / d if d > 0 else 1e9 for d in deltas]
+    recency_scores.insert(0, recency_scores[0])
+
+    return recency_scores
+
+
+def calculate_user_vector(user_history, pid_to_vec, recency_scores):
+    num = np.zeros_like(next(iter(pid_to_vec.values())), dtype=float)
+    weight_sum = 0.0
+
+    for (e, _), t in zip(user_history, recency_scores):
+        pid, action = e.split("_")
+        if pid not in pid_to_vec:
+            continue
+
+        action = 5 if action == "like" else 2
+        vec = pid_to_vec[pid]
+        num += action * t * vec
+        weight_sum += action * t
+
+    user_vec = num / weight_sum if weight_sum > 0 else num
+
+    if np.linalg.norm(user_vec) > 0:
+        user_vec = user_vec / np.linalg.norm(user_vec)
+
+    return user_vec
+
+
+def calculate_user_history(user_history):
     """
-    todo: 유저 히스토리를 바탕으로 추천 로직 구현
-
     1. 상품 번호 * 행동(like 5,  goDeatil 2) ← heuristic하게 점수 책정
     2. score(시간) ⇒ 시간 간격을 기준으로 가중치 부여(역수) 현재와 가까울 수록 높은 가중치를 부여 ⇒ softmax()
     """
-    pass
+
+    if not user_history:
+        return None
+
+    ordered_docs = get_ordered_docs(user_history)
+
+    pid_to_vec = get_pid_to_vec(ordered_docs)
+    recency_scores = calculate_time_weighted_score(user_history)
+    user_vec = calculate_user_vector(user_history, pid_to_vec, recency_scores)
+
+    return user_vec
+
+
+def get_recommendations(member_id: int, page: int = 0, size: int = 10):
+    data = get_user_history(member_id)
+
+    if not data:
+        return get_popular_products(page, size)
+
+    user_vec = calculate_user_history(data)
+    results = get_results_from_chromadb(user_vec)
+
+    return {
+        "recommended_products": results,
+        "pagination": {
+            "current_page": page,
+            "page_size": size,
+            "total_items": 0,
+            "total_pages": 0,
+            "has_next": False,
+            "has_previous": False,
+        },
+    }
 
 
 def get_popular_products(page=0, size=10):
