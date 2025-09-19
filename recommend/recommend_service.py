@@ -115,8 +115,7 @@ def get_products_from_ids(ids):
 
 
 def get_recommendations(member_id: int, page: int = 0, size: int = 10):
-    # 함수 시작 시간
-    total_start_time = datetime.now()
+
     data = get_user_history(member_id)
 
     if not data:
@@ -140,10 +139,6 @@ def get_recommendations(member_id: int, page: int = 0, size: int = 10):
             styleTags[tag["name"]] += 1
     
     total_pages = (total_items + size - 1) // size
-    
-    # 함수 종료 시간
-    total_end_time = datetime.now()
-    print(f"---------총 소요 시간: {total_end_time - total_start_time}----------")
 
     return {
         "recommended_products": products,
