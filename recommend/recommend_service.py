@@ -7,7 +7,6 @@ from utils.chroma import get_results_from_chromadb
 from utils.mongo import connect_collection
 from utils.redis import get_user_history
 from dotenv import load_dotenv
-from datetime import datetime
 
 load_dotenv()
 
@@ -36,7 +35,8 @@ def get_pid_to_vec(ordered_docs):
         {"image_vector": 1},
     )
 
-    pid_to_vec = {str(doc["_id"]): np.array(doc["image_vector"]) for doc in vector_docs}
+    pid_to_vec = {str(doc["_id"]): np.array(doc["image_vector"])
+                  for doc in vector_docs}
     return pid_to_vec
 
 
@@ -78,18 +78,10 @@ def calculate_user_vector(user_history, pid_to_vec, recency_scores):
 def calculate_user_history(user_history):
     if not user_history:
         return None
-    cur_time = datetime.now()
 
     ordered_docs = get_ordered_docs(user_history)
-    print("Get ordered docs:", (datetime.now() - cur_time).total_seconds())
-    cur_time = datetime.now()
-
     pid_to_vec = get_pid_to_vec(ordered_docs)
-    print("Get pid to vec:", (datetime.now() - cur_time).total_seconds())
-    cur_time = datetime.now()
     recency_scores = calculate_time_weighted_score(user_history)
-    print("Get recency scores:", (datetime.now() - cur_time).total_seconds())
-    cur_time = datetime.now()
     user_vec = calculate_user_vector(user_history, pid_to_vec, recency_scores)
 
     return user_vec
@@ -113,30 +105,19 @@ def get_products_from_ids(ids):
 
 
 def get_recommendations(member_id: int, page: int = 0, size: int = 10):
-    print("!!")
-    cur_time = datetime.now()
     data = get_user_history(member_id)
-    print("Get user history:", (datetime.now() - cur_time).total_seconds())
-    cur_time = datetime.now()
 
     if not data:
         return get_popular_products(page, size)
 
     user_vec = calculate_user_history(data)
-    print("Get user vector:", (datetime.now() - cur_time).total_seconds())
-    cur_time = datetime.now()
     chroma_results = get_results_from_chromadb(user_vec)
-    print("Get results from ChromaDB:", (datetime.now() - cur_time).total_seconds())
-    cur_time = datetime.now()
     products = get_products_from_ids(chroma_results["ids"][0])
-    print("Get products from IDs:", (datetime.now() - cur_time).total_seconds())
-    cur_time = datetime.now()
 
     styleTags = Counter()
     for prod in products:
         for tag in prod.get("styleList", []):
             styleTags[tag["name"]] += 1
-    print("Count style tags:", (datetime.now() - cur_time).total_seconds())
 
     return {
         "recommended_products": products,
@@ -170,8 +151,10 @@ def get_popular_products(page=0, size=10):
     # 각 컬렉션에서 100개 가져오기
     collection1 = connect_collection("upper")
     collection2 = connect_collection("lower")
-    upper_products = list(collection1.find({}, find_args).limit(limit_per_collection))
-    lower_products = list(collection2.find({}, find_args).limit(limit_per_collection))
+    upper_products = list(collection1.find(
+        {}, find_args).limit(limit_per_collection))
+    lower_products = list(collection2.find(
+        {}, find_args).limit(limit_per_collection))
 
     all_products = upper_products + lower_products  # 두 컬렉션의 상품을 합치기
     random.shuffle(all_products)  # 랜덤으로 섞기
