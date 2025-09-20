@@ -7,7 +7,6 @@ from utils.chroma import get_results_from_chromadb
 from utils.mongo import connect_collection
 from utils.redis import get_user_history
 from dotenv import load_dotenv
-from datetime import datetime
 
 load_dotenv()
 
@@ -29,21 +28,15 @@ def get_ordered_docs(user_history):
 
 
 def get_pid_to_vec(ordered_docs):
-    pid_to_vec = {}
+    prod_ids = [str(doc["id"]) for doc in ordered_docs]
 
-    for doc in ordered_docs:
-        prod_id = str(doc["id"])  # 사람이 보는 상품 id (event 기준)
-        prod_oid = doc["_id"]  # products._id (new_products_vector.product_id 참조)
+    vector_docs = vectors_col.find(
+        {"_id": {"$in": prod_ids}, "image_vector": {"$exists": True}},
+        {"image_vector": 1},
+    )
 
-        vector_doc = vectors_col.find_one(
-            {"_id": prod_id, "image_vector": {"$exists": True}},
-        )
-
-        if not vector_doc:
-            continue
-
-        pid_to_vec[prod_id] = np.array(vector_doc["image_vector"])
-
+    pid_to_vec = {str(doc["_id"]): np.array(doc["image_vector"])
+                  for doc in vector_docs}
     return pid_to_vec
 
 
@@ -58,38 +51,35 @@ def calculate_time_weighted_score(user_history):
 
 
 def calculate_user_vector(user_history, pid_to_vec, recency_scores):
-    num = np.zeros_like(next(iter(pid_to_vec.values())), dtype=float)
+    action_weights = {"like": 5, "view": 2}
+    vec_length = next(iter(pid_to_vec.values())).shape[0]
+    num = np.zeros(vec_length, dtype=float)
     weight_sum = 0.0
 
     for (e, _), t in zip(user_history, recency_scores):
         pid, action = e.split("_")
         if pid not in pid_to_vec:
             continue
-
-        action = 5 if action == "like" else 2
+        weight = action_weights.get(action, 1)
         vec = pid_to_vec[pid]
-        num += action * t * vec
-        weight_sum += action * t
+        num += weight * t * vec
+        weight_sum += weight * t
 
-    user_vec = num / weight_sum if weight_sum > 0 else num
+    if weight_sum > 0:
+        user_vec = num / weight_sum
+        norm = np.linalg.norm(user_vec)
+        if norm > 0:
+            user_vec /= norm
+        return user_vec
 
-    if np.linalg.norm(user_vec) > 0:
-        user_vec = user_vec / np.linalg.norm(user_vec)
-
-    return user_vec
+    return np.zeros(vec_length)
 
 
 def calculate_user_history(user_history):
-    """
-    1. 상품 번호 * 행동(like 5,  goDeatil 2) ← heuristic하게 점수 책정
-    2. score(시간) ⇒ 시간 간격을 기준으로 가중치 부여(역수) 현재와 가까울 수록 높은 가중치를 부여 ⇒ softmax()
-    """
-
     if not user_history:
         return None
 
     ordered_docs = get_ordered_docs(user_history)
-
     pid_to_vec = get_pid_to_vec(ordered_docs)
     recency_scores = calculate_time_weighted_score(user_history)
     user_vec = calculate_user_vector(user_history, pid_to_vec, recency_scores)
@@ -123,6 +113,7 @@ def get_recommendations(member_id: int, page: int = 0, size: int = 10):
     user_vec = calculate_user_history(data)
     chroma_results = get_results_from_chromadb(user_vec)
     products = get_products_from_ids(chroma_results["ids"][0])
+
     styleTags = Counter()
     for prod in products:
         for tag in prod.get("styleList", []):
@@ -160,8 +151,10 @@ def get_popular_products(page=0, size=10):
     # 각 컬렉션에서 100개 가져오기
     collection1 = connect_collection("upper")
     collection2 = connect_collection("lower")
-    upper_products = list(collection1.find({}, find_args).limit(limit_per_collection))
-    lower_products = list(collection2.find({}, find_args).limit(limit_per_collection))
+    upper_products = list(collection1.find(
+        {}, find_args).limit(limit_per_collection))
+    lower_products = list(collection2.find(
+        {}, find_args).limit(limit_per_collection))
 
     all_products = upper_products + lower_products  # 두 컬렉션의 상품을 합치기
     random.shuffle(all_products)  # 랜덤으로 섞기
@@ -173,19 +166,18 @@ def get_popular_products(page=0, size=10):
     end_index = start_index + size
     paginated_products = all_products[start_index:end_index]
 
-    formatted_products = []
-    for product in paginated_products:
-        formatted_products.append(
-            {
-                "productId": product.get("id", ""),
-                "productName": product.get("name", ""),
-                "productBrand": product.get("brand", ""),
-                "productPrice": product.get("price", 0),
-                "productImageUrl": product.get("thumbnail", ""),
-                "productUrl": product.get("originUrl", ""),
-                "styleList": product.get("styleList", []),
-            }
-        )
+    formatted_products = [
+        {
+            "productId": p.get("id", ""),
+            "productName": p.get("name", ""),
+            "productBrand": p.get("brand", ""),
+            "productPrice": p.get("price", 0),
+            "productImageUrl": p.get("thumbnail", ""),
+            "productUrl": p.get("originUrl", ""),
+            "styleList": p.get("styleList", []),
+        }
+        for p in paginated_products
+    ]
 
     return {
         "recommended_products": formatted_products,
