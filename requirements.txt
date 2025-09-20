@@ -12,3 +12,4 @@ Requests==2.32.5
 starlette
 uvicorn
 redis
+aiomysql
