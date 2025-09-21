@@ -33,7 +33,6 @@ async def recommend(
     page: int = Query(0, ge=0, description="페이지 번호 (0부터 시작)"),
     size: int = Query(10, gt=0, le=100, description="페이지 당 아이템 수"),
 ):
-    cur_time = datetime.now()
     recommendations = []
     if member_id is not None:
         recommendations = get_recommendations(member_id, page, size)
@@ -41,8 +40,7 @@ async def recommend(
         recommendations = get_popular_products(page, size)
 
     return {
-        # "status": status.HTTP_200_OK,
-        # "message": "Recommend successfully",
-        "spending_time": (datetime.now() - cur_time).total_seconds(),
+        "status": status.HTTP_200_OK,
+        "message": "Recommend successfully",
         "result": recommendations,
     }
